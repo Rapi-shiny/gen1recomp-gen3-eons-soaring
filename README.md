@@ -1,4 +1,4 @@
-# Hoenn Eons Soaring
+# Gen3 Eons Soaring
 
 Fly over the outdoor maps of Pokémon Ruby, Sapphire, Emerald, FireRed and LeafGreen with Latios or Latias in Gen1Recomp.
 The mod adds a **SOAR** action to an eligible Pokémon's party menu.
@@ -13,7 +13,7 @@ No HM or badge is required. Flight uses animated Red Rescue Team sprites when th
 
 ## Installation
 
-Import `hoenn_eons_soaring-0.1.8.zip` through **MODS → Import mod .zip**, enable the mod
+Import `hoenn_eons_soaring-0.1.9.zip` through **MODS → Import mod .zip**, enable the mod
 for your game, and restart the game if prompted.
 
 ## Controls
@@ -39,3 +39,5 @@ The mod was developed against the Gen1Recomp 0.4.20 source. Visual behavior and
 map transitions should also be checked in the game.
 
 In FireRed and LeafGreen, Latios and Latias must be obtained through a compatible trade or an existing save.
+
+The internal mod ID remains unchanged so existing installations and saves can receive updates.

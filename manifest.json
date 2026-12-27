@@ -1,7 +1,7 @@
 {
   "id": "hoenn_eons_soaring",
-  "name": "Hoenn Eons Soaring",
-  "version": "0.1.8",
+  "name": "Gen3 Eons Soaring",
+  "version": "0.1.9",
   "api": 2,
   "entry": "main.lua",
   "profile": "content",
@@ -17,7 +17,7 @@
   "permissions": [
     "engine_internals"
   ],
-  "github": "Rapi-shiny/gen1recomp-hoenn-eons-soaring",
+  "github": "Rapi-shiny/gen1recomp-gen3-eons-soaring",
   "optional_assets": [
     {
       "importer": "pmd_red",
