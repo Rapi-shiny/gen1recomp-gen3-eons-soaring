@@ -23,6 +23,7 @@ return function(mod)
   local Forced = require("src.core.game3.forced_movement")
   local Pipelines = require("src.render.Pipelines")
   local Renderer = require("src.render.Renderer")
+  local FieldView = require("src.core.game3.field_view")
 
   if Player._hoennSoaring and Player._hoennSoaring.active then
     Player._hoennSoaring.abort(Runtime._game)
@@ -278,42 +279,32 @@ return function(mod)
         love.graphics.pop()
       end
     end
-    -- Papermon renders its own depth-tested actors. Supply a custom renderer
-    -- so the flying sprite participates in that pass instead of the flat HUD.
-    local collectActors = Effects.collectActors
-    if collectActors then
-      function Effects.collectActors(actors, camX, camY, ...)
-        local result = collectActors(actors, camX, camY, ...)
-        local s = Player._hoennSoaring
-        if actors and s and s.active and s.owner == Native.events
-            and Pipelines.worldPipeline() == "papermon:hd" then
-          local renderer = {}
-          function renderer:drawSize()
-            local art = s.flightArt
-            if art == nil and s.mon then
-              local national = Pokemon.national(Pokemon.speciesOf(s.mon))
-              art = loadFlightArt(national)
-              s.flightArt = art
-            end
-            local w, h = art and art.width or 64, art and art.height or 64
-            return math.min(128, math.ceil(w * 0.75) + 16),
-              math.min(128, math.ceil(h * 0.75) + 32), 1
-          end
-          function renderer:draw(px, py, viewX, viewY)
-            s.draw(px - viewX + 8, py - viewY + 16, 0.75)
-          end
-          actors[#actors + 1] = {
-            kind = "gen3_eons_soaring", x = Player.px, y = Player.py,
-            sortY = Player.py + 0.5, elevation = Player.currentElevation,
-            i = 96000, facing = Player.facing, renderer = renderer,
-          }
-        end
-        return result
-      end
-    end
   end
   state.update, state.draw = update, drawSprite
   state.abort = function(game) land(game, true) end
+
+  -- Project the flight anchor into the field viewport. The HUD pass is
+  -- composited after the world, so scenery depth cannot clip the sprite.
+  local function paperPosition(viewport)
+    local vw, vh = FieldView._viewW, FieldView._viewH
+    local cx = FieldView._prepareCamX or FieldView._lastCamX
+    local cy = FieldView._prepareCamY or FieldView._lastCamY
+    local w, h = viewport.gameWidth, viewport.gameHeight
+    if not (vw and vh and cx and cy and w and h and w > 0 and h > 0
+        and vw > 0 and vh > 0) then return end
+    local level = Pipelines.level and Pipelines.level("papermon:hd") or 1
+    local height = math.max(vh, vw / (w / h)) / 16
+    local tilt = math.rad(90 - 48.68)
+    local rise, depth = math.sin(tilt), math.cos(tilt)
+    local dx = (Player.px + 8 - (cx + vw / 2)) / 16
+    local dz = (Player.py + 16 * 0.78 - (cy + vh / 2)) / 16 - 0.23
+    local inverse = level == 1 and 2 * math.tan(math.rad(16.18 / 2)) / height or 0
+    local unit = h / height / math.max(0.25, 1 - dz * depth * inverse)
+    local origin = level == 3 and 0.554 or 0.5
+    return viewport.gameX + w / 2 + dx * unit * (w / h) / (vw / vh),
+      viewport.gameY + h * origin + dz * rise * unit, unit / 16
+  end
+  state.paperPosition = paperPosition
 
   mod.hooks:wrap("ui.party.submenu", function(next, game, items, mon, ctx)
     local rows = next(game, items, mon, ctx)
@@ -339,6 +330,16 @@ return function(mod)
     local result = next(game, viewport)
     if not state.active or not viewport or not love or not love.graphics then return result end
     local g = love.graphics
+    if Pipelines.worldPipeline() == "papermon:hd" then
+      local x, y, scale = paperPosition(viewport)
+      if x then
+        g.push("all")
+        g.origin()
+        g.setScissor(viewport.gameX, viewport.gameY, viewport.gameWidth, viewport.gameHeight)
+        drawSprite(x, y, scale * 0.75)
+        g.pop()
+      end
+    end
     if Pipelines.worldPipeline() == "supervoxel69" and type(mod.find) == "function" then
       local ok, sv = pcall(mod.find, "supervoxel69")
       local lib = ok and sv and sv.exports and sv.exports.lib
