@@ -7,6 +7,7 @@ return function(mod)
   local Field = require("src.core.game3.field")
   local Effects = require("src.core.game3.field_effects")
   local Audio = require("src.core.game3.audio")
+  local TrainerSight = require("src.core.game3.trainer_sight")
   local Collision = require("src.core.game3.collision")
   local Connections = require("src.core.game3.connections")
   local Map = require("src.core.game3.map")
@@ -230,6 +231,12 @@ return function(mod)
   -- The wrappers are installed once. A new mod runtime invalidates old state.
   if not Player._hoennSoaringWrapped then
     Player._hoennSoaringWrapped = true
+    local originalTrainerCheck = TrainerSight.check
+    function TrainerSight.check(game, ...)
+      local s = Player._hoennSoaring
+      if s and s.active and s.owner == Native.events then return false end
+      return originalTrainerCheck(game, ...)
+    end
     local originalUpdate = Player.update
     function Player.update(game, input)
       local s = Player._hoennSoaring
