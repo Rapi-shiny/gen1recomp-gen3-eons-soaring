@@ -1,0 +1,308 @@
+return function(mod)
+  local Rules = assert(load(assert(mod:read("flight_rules.lua")), "@flight_rules.lua"))()
+  local Version = require("src.core.GameVersion")
+  local Native = require("src.mods.Runtime")
+  local Runtime = require("src.core.game3.runtime")
+  local Player = require("src.core.game3.player")
+  local Field = require("src.core.game3.field")
+  local Effects = require("src.core.game3.field_effects")
+  local Collision = require("src.core.game3.collision")
+  local Connections = require("src.core.game3.connections")
+  local Map = require("src.core.game3.map")
+  local Pokemon = require("src.core.game3.pokemon")
+  local OwSprites = require("src.core.game3.ow_sprites")
+  local versions = { ruby = true, sapphire = true, emerald = true }
+  local mountGraphics = { [380] = 187, [381] = 188 }
+  local mountSheets = { [380] = { "latias", 14 }, [381] = { "latios", 12 } }
+  local directionRow = { down = 0, right = 2, up = 4, left = 6 }
+  local hasPmdSprite, PmdSprite = pcall(require, "src.import.pmd.Sprite")
+  local PartyMenu = require("src.ui.game3.party_menu")
+  local StartMenu = require("src.ui.game3.start_menu")
+  local Forced = require("src.core.game3.forced_movement")
+  local Pipelines = require("src.render.Pipelines")
+  local Renderer = require("src.render.Renderer")
+
+  if Player._hoennSoaring and Player._hoennSoaring.active then
+    Player._hoennSoaring.abort(Runtime._game)
+  end
+  local state = {
+    owner = Native.events, active = false, mod = mod, clock = 0,
+  }
+  Player._hoennSoaring = state
+
+  local function eligible(mon)
+    return Rules.eligible(mon, function(species)
+      return Pokemon.national(Pokemon.speciesOf({ species = species }))
+    end)
+  end
+
+  local function outdoors()
+    return versions[Version.get()] and Rules.outdoors(Map.currentDef())
+  end
+
+  local function canLand(game, x, y)
+    if not outdoors() or not Collision.inBounds(x, y)
+        or Collision.isWater(x, y) or Collision.warpAt(x, y) then return false end
+    local behavior = Collision.behavior(x, y)
+    if behavior == nil or Collision.isWarpMetatileBehavior(behavior)
+        or Forced.isForcedMovementTile(behavior) then return false end
+    return Collision.canEnter(game, x, y, { surfing = false }) == true
+  end
+
+  local function rememberSafe(game)
+    if canLand(game, Player.cellX, Player.cellY) then
+      state.safe = { map = Runtime.getSession().map, x = Player.cellX,
+        y = Player.cellY, facing = Player.facing }
+    end
+  end
+
+  local function land(game, returnToSafe)
+    local safe = returnToSafe and state.safe or nil
+    state.active = false
+    if safe then
+      local session = Runtime.getSession()
+      if session and session.map ~= safe.map then
+        Map.load(Runtime._mod, game, safe.map, {
+          x = safe.x, y = safe.y, facing = safe.facing, seamless = true,
+        })
+      end
+      Player.reset(safe.x, safe.y, safe.facing)
+    else
+      Player.reset(Player.cellX, Player.cellY, Player.facing)
+    end
+    Player.setVisible(true)
+    Player.syncToHost(game)
+    state.mon, state.safe, state.hint = nil, nil, nil
+  end
+
+  local function start(game, mon)
+    if not game or not Runtime.isActive() or not outdoors() or not eligible(mon)
+        or Field.isLocked() or Player.moving or Player.surfing or Player.underwater
+        or Player.biking or not canLand(game, Player.cellX, Player.cellY) then return end
+    state.mon, state.active, state.clock = mon, true, 0
+    state.flightArt = nil
+    state.hint = nil
+    rememberSafe(game)
+    Player.setVisible(false)
+  end
+
+  local function cross(game, dir)
+    local session = Runtime.getSession()
+    local maps = game and game.data and game.data.maps
+    if not session or not maps then return false end
+    local conn, dest = Connections.incoming(Map.currentDef(), dir, Player.cellX, Player.cellY,
+      function(id)
+        local def = maps[id]
+        if def and Map.ensureMidLayout then Map.ensureMidLayout(game, id, def) end
+        return def
+      end)
+    if not conn or not Rules.outdoors(dest) then return false end
+    local x, y = Collision.connectionLanding(dest, conn, dir, Player.cellX, Player.cellY)
+    if not x then return false end
+    local result = Map.load(Runtime._mod, game, conn.map, {
+      x = x, y = y, facing = dir, seamless = true, depth1Connections = true,
+    })
+    if result == nil and session.map ~= conn.map then return false end
+    Player.reset(x, y, dir)
+    Player.setVisible(false)
+    Player.syncToHost(game)
+    rememberSafe(game)
+    return true
+  end
+
+  local function update(game, input)
+    state.clock = state.clock + 1
+    if Player.moving then Player.tick(game); return end
+    if Field.isLocked() or Runtime.uiBusy() then return end
+    if input and input.wasPressed and input:wasPressed("start") then
+      land(game, true)
+      return
+    end
+    if input and input.wasPressed and input:wasPressed("b") then
+      if canLand(game, Player.cellX, Player.cellY) then land(game, false)
+      else state.hint = "Land on open ground" end
+      return
+    end
+    local dir = Rules.direction(input)
+    if not dir then return end
+    Player.facing = dir
+    local d = Rules.directions[dir]
+    local x, y = Player.cellX + d[1], Player.cellY + d[2]
+    if not Collision.inBounds(x, y) then
+      if cross(game, dir) then state.hint = nil end
+      return
+    end
+    -- A completion callback prevents normal ground step events and encounters.
+    if Player.forceStep(dir, function() rememberSafe(game) end) then
+      Player.stepFrames = 5
+      state.hint = nil
+      Player.tick(game)
+    end
+  end
+
+  local function loadFlightArt(national)
+    local sheet = mountSheets[national]
+    if not sheet then return false end
+    local species, columns = sheet[1], sheet[2]
+    if hasPmdSprite and mod.packs then
+      local ok, art = pcall(function()
+        local entry = mod.packs:entry("pmd_red", "sprites", species)
+        local animation = mod.packs:metadata("pmd_red", "sprites", species)
+        if not (entry and entry.sprite and animation) then return nil end
+        local renderer = PmdSprite.new(entry, animation)
+        renderer:getPoseGeometry("down")
+        local image = love.graphics.newImage(PmdSprite.definition(entry).image)
+        image:setFilter("nearest", "nearest")
+        return { image = image, renderer = renderer,
+          width = entry.sprite.frameWidth, height = entry.sprite.frameHeight, quads = {} }
+      end)
+      if ok and art then return art end
+    end
+    if not mod.assets then return false end
+    local ok, image = pcall(function() return mod.assets:image(species .. ".png") end)
+    if not ok or not image then return false end
+    image:setFilter("nearest", "nearest")
+    return { image = image, columns = columns, width = image:getWidth() / columns,
+      height = image:getHeight() / 8, quads = {} }
+  end
+
+  local function drawSprite(x, y, scale)
+    local mon = state.mon
+    if not mon then return end
+    local national = Pokemon.national(Pokemon.speciesOf(mon))
+    if state.flightArt == nil then state.flightArt = loadFlightArt(national) end
+    local art = state.flightArt
+    if art then
+      local g = love.graphics
+      local sx, sy, anchorX, anchorY
+      if art.renderer then
+        art.renderer.pmdTicks = state.clock
+        local pose = art.renderer:getPoseGeometry(Player.facing)
+        sx, sy, anchorX, anchorY = pose.x, pose.y, pose.anchorX, pose.anchorY
+      else
+        sx = math.floor(state.clock / 5) % art.columns * art.width
+        sy = (directionRow[Player.facing] or 0) * art.height
+        anchorX, anchorY = art.width / 2, art.height / 2
+      end
+      local key = sy * art.image:getWidth() + sx
+      if not art.quads[key] then
+        art.quads[key] = g.newQuad(sx, sy, art.width, art.height,
+          art.image:getWidth(), art.image:getHeight())
+      end
+      g.setColor(1, 1, 1, 1)
+      g.draw(art.image, art.quads[key], x, y - 18 * scale, 0, scale, scale, anchorX, anchorY)
+      return
+    end
+    local graphicsId = mountGraphics[national]
+    local sprite = OwSprites.getDraw(graphicsId)
+    if not sprite then return end
+    -- The native sheet repeats frame zero for all three standing poses.
+    local quad = sprite.quads[0]
+    if not quad then return end
+    local facing = Player.facing
+    local horizontal = facing == "left" or facing == "right"
+    local angle = facing == "left" and math.pi / 4
+      or facing == "right" and -math.pi / 4 or 0
+    local scaleX = horizontal and 0.72 * scale or scale
+    local scaleY = facing == "up" and -scale or scale
+    local bob = math.sin(state.clock / 8) * 2
+    local g = love.graphics
+    g.setColor(1, 1, 1, 1)
+    g.draw(sprite.image, quad, x, y - 18 * scale + bob * scale, angle,
+      scaleX, scaleY, sprite.width / 2, sprite.height / 2)
+  end
+
+  -- The wrappers are installed once. A new mod runtime invalidates old state.
+  if not Player._hoennSoaringWrapped then
+    Player._hoennSoaringWrapped = true
+    local originalUpdate = Player.update
+    function Player.update(game, input)
+      local s = Player._hoennSoaring
+      if s and s.active and s.owner ~= Native.events then
+        s.abort(game)
+      end
+      if s and s.active then return s.update(game, input) end
+      return originalUpdate(game, input)
+    end
+    local originalInteract = Field.interact
+    function Field.interact(game, ...)
+      local s = Player._hoennSoaring
+      if s and s.active and s.owner == Native.events then return end
+      return originalInteract(game, ...)
+    end
+    local originalFront = Effects.drawFront
+    function Effects.drawFront(camX, camY, ...)
+      originalFront(camX, camY, ...)
+      local s = Player._hoennSoaring
+      if s and s.active and s.owner == Native.events
+          and Pipelines.worldPipeline() ~= "supervoxel69" then
+        love.graphics.push("all")
+        s.draw(Player.px + 8 - (camX or 0), Player.py + 8 - (camY or 0), 0.75)
+        love.graphics.pop()
+      end
+    end
+  end
+  state.update, state.draw = update, drawSprite
+  state.abort = function(game) land(game, true) end
+
+  mod.hooks:wrap("ui.party.submenu", function(next, game, items, mon, ctx)
+    local rows = next(game, items, mon, ctx)
+    if type(rows) ~= "table" or not game or (ctx and ctx.battle)
+        or not Runtime.isActive() or not outdoors() or not eligible(mon)
+        or Player.surfing or Player.biking or Player.underwater then return rows end
+    table.insert(rows, 1, { label = "SOAR", onSelect = function(selected, g)
+      if not g or not eligible(selected) or not outdoors() or Field.isLocked()
+          or Player.moving or not canLand(g, Player.cellX, Player.cellY) then return end
+      PartyMenu.close()
+      if StartMenu.open then StartMenu.close(true) end
+      start(g, selected)
+    end })
+    return rows
+  end)
+
+  mod.hooks:wrap("save.write", function(next, game)
+    if state.active then return false end
+    return next(game)
+  end)
+
+  mod.hooks:wrap("render.hud", function(next, game, viewport)
+    local result = next(game, viewport)
+    if not state.active or not viewport or not love or not love.graphics then return result end
+    local g = love.graphics
+    if Pipelines.worldPipeline() == "supervoxel69" and type(mod.find) == "function" then
+      local ok, sv = pcall(mod.find, "supervoxel69")
+      local lib = ok and sv and sv.exports and sv.exports.lib
+      if lib and lib.generation == 3 and type(lib.require) == "function" then
+        local loaded, voxel = pcall(lib.require, "Voxel3D")
+        local sceneOk, scene = false, nil
+        if type(lib.gen3) == "function" then sceneOk, scene = pcall(lib.gen3, "Scene") end
+        local x, y = Player.px + 8, Player.py + 8
+        local height = sceneOk and scene and scene.placeAt and scene.placeAt(x, y) or 0
+        local w, h = 0, 0
+        if loaded and voxel and voxel.size then w, h = voxel.size() end
+        local rect = Renderer:frameRects()
+        if w > 0 and h > 0 and rect and voxel.project then
+          local sx, sy = voxel.project(x, (height or 0) + 18, y)
+          if sx and sy then
+            if Renderer.mirrorsWorldOverride and Renderer.mirrorsWorldOverride() then sy = h - sy end
+            g.push("all")
+            g.origin()
+            drawSprite(rect.vux + sx / w * rect.vuw, rect.vuy + sy / h * rect.vuh + 18,
+              rect.vuw / 240 * 0.75)
+            g.pop()
+          end
+        end
+      end
+    end
+    g.push("all")
+    g.origin()
+    g.translate(viewport.gameX, viewport.gameY)
+    g.scale(viewport.gameWidth / 240, viewport.gameHeight / 160)
+    g.setColor(0, 0, 0, 0.72)
+    g.rectangle("fill", 4, 140, 232, 17)
+    g.setColor(1, 1, 1, 1)
+    g.print(state.hint or "B: Land    START: Return to ground", 8, 142, 0, 0.8, 0.8)
+    g.pop()
+    return result
+  end)
+end

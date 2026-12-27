@@ -1,0 +1,15 @@
+{
+  "id": "hoenn_soaring",
+  "name": "Hoenn Eons Soaring",
+  "version": "0.1.3",
+  "api": 2,
+  "entry": "main.lua",
+  "profile": "content",
+  "category": "GAMEPLAY",
+  "games": ["ruby", "sapphire", "emerald"],
+  "game_version": ">=0.4.20",
+  "permissions": ["engine_internals"],
+  "github": "Rapi-shiny/gen1recomp-hoenn-eons-soaring",
+  "optional_assets": [{ "importer": "pmd_red", "pack": "sprites", "version": ">=1.0.0" }],
+  "description": "Soar over Hoenn with Latios or Latias and land on open ground."
+}
