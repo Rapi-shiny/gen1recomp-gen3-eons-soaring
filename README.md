@@ -13,7 +13,7 @@ No HM or badge is required. Flight uses animated Red Rescue Team sprites when th
 
 ## Installation
 
-Import `hoenn_eons_soaring-0.1.9.zip` through **MODS → Import mod .zip**, enable the mod
+Import `hoenn_eons_soaring-0.1.10.zip` through **MODS → Import mod .zip**, enable the mod
 for your game, and restart the game if prompted.
 
 ## Controls
@@ -34,6 +34,10 @@ the active game's existing maps and sprites. Disconnected maps and islands canno
 reached by crossing map edges, and the mod does not add a separate 3D world map,
 hidden islands or new encounters. The voxel presentation depends on the
 SuperVoxel69 generation 3 API when that mod is active.
+
+Papermon’s 3D, Original and HGSS views render the flying Pokémon as a world
+actor, so scenery can occlude it. Papermon Off retains the classic display.
+Disable SuperVoxel69 when using Papermon, as required by Papermon.
 
 The mod was developed against the Gen1Recomp 0.4.20 source. Visual behavior and
 map transitions should also be checked in the game.

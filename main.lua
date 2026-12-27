@@ -256,8 +256,9 @@ return function(mod)
     function Effects.drawBehind(camX, camY, ...)
       originalBehind(camX, camY, ...)
       local s = Player._hoennSoaring
+      local pipeline = Pipelines.worldPipeline()
       if s and s.active and s.owner == Native.events
-          and Pipelines.worldPipeline() ~= "supervoxel69" then
+          and pipeline ~= "supervoxel69" and pipeline ~= "papermon:hd" then
         local g = love.graphics
         g.push("all")
         g.setColor(0, 0, 0, 0.48)
@@ -269,11 +270,45 @@ return function(mod)
     function Effects.drawFront(camX, camY, ...)
       originalFront(camX, camY, ...)
       local s = Player._hoennSoaring
+      local pipeline = Pipelines.worldPipeline()
       if s and s.active and s.owner == Native.events
-          and Pipelines.worldPipeline() ~= "supervoxel69" then
+          and pipeline ~= "supervoxel69" and pipeline ~= "papermon:hd" then
         love.graphics.push("all")
         s.draw(Player.px + 8 - (camX or 0), Player.py + 8 - (camY or 0), 0.75)
         love.graphics.pop()
+      end
+    end
+    -- Papermon renders its own depth-tested actors. Supply a custom renderer
+    -- so the flying sprite participates in that pass instead of the flat HUD.
+    local collectActors = Effects.collectActors
+    if collectActors then
+      function Effects.collectActors(actors, camX, camY, ...)
+        local result = collectActors(actors, camX, camY, ...)
+        local s = Player._hoennSoaring
+        if actors and s and s.active and s.owner == Native.events
+            and Pipelines.worldPipeline() == "papermon:hd" then
+          local renderer = {}
+          function renderer:drawSize()
+            local art = s.flightArt
+            if art == nil and s.mon then
+              local national = Pokemon.national(Pokemon.speciesOf(s.mon))
+              art = loadFlightArt(national)
+              s.flightArt = art
+            end
+            local w, h = art and art.width or 64, art and art.height or 64
+            return math.min(128, math.ceil(w * 0.75) + 16),
+              math.min(128, math.ceil(h * 0.75) + 32), 1
+          end
+          function renderer:draw(px, py, viewX, viewY)
+            s.draw(px - viewX + 8, py - viewY + 16, 0.75)
+          end
+          actors[#actors + 1] = {
+            kind = "gen3_eons_soaring", x = Player.px, y = Player.py,
+            sortY = Player.py + 0.5, elevation = Player.currentElevation,
+            i = 96000, facing = Player.facing, renderer = renderer,
+          }
+        end
+        return result
       end
     end
   end
