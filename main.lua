@@ -285,7 +285,7 @@ return function(mod)
 
   -- Project the flight anchor into the field viewport. The HUD pass is
   -- composited after the world, so scenery depth cannot clip the sprite.
-  local function paperPosition(viewport)
+  local function paperPosition(viewport, offsetX, offsetY)
     local vw, vh = FieldView._viewW, FieldView._viewH
     local cx = FieldView._prepareCamX or FieldView._lastCamX
     local cy = FieldView._prepareCamY or FieldView._lastCamY
@@ -296,8 +296,8 @@ return function(mod)
     local height = math.max(vh, vw / (w / h)) / 16
     local tilt = math.rad(90 - 48.68)
     local rise, depth = math.sin(tilt), math.cos(tilt)
-    local dx = (Player.px + 8 - (cx + vw / 2)) / 16
-    local dz = (Player.py + 16 * 0.78 - (cy + vh / 2)) / 16 - 0.23
+    local dx = (Player.px + 8 + (offsetX or 0) - (cx + vw / 2)) / 16
+    local dz = (Player.py + 16 * 0.78 + (offsetY or 0) - (cy + vh / 2)) / 16 - 0.23
     local inverse = level == 1 and 2 * math.tan(math.rad(16.18 / 2)) / height or 0
     local unit = h / height / math.max(0.25, 1 - dz * depth * inverse)
     local origin = level == 3 and 0.554 or 0.5
@@ -336,6 +336,14 @@ return function(mod)
         g.push("all")
         g.origin()
         g.setScissor(viewport.gameX, viewport.gameY, viewport.gameWidth, viewport.gameHeight)
+        local shadow = {}
+        for i = 0, 15 do
+          local angle = i * math.pi / 8
+          local sx, sy = paperPosition(viewport, 8 * math.cos(angle), 4 * math.sin(angle))
+          shadow[#shadow + 1], shadow[#shadow + 2] = sx, sy
+        end
+        g.setColor(0, 0, 0, 0.48)
+        g.polygon("fill", shadow)
         drawSprite(x, y, scale * 0.75)
         g.pop()
       end
