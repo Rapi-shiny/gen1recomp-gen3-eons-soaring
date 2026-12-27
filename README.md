@@ -13,7 +13,7 @@ No HM or badge is required. Flight uses animated Red Rescue Team sprites when th
 
 ## Installation
 
-Import `hoenn_eons_soaring-0.1.4.zip` through **MODS → Import mod .zip**, enable the mod
+Import `hoenn_eons_soaring-0.1.5.zip` through **MODS → Import mod .zip**, enable the mod
 for your game, and restart the game if prompted.
 
 ## Controls

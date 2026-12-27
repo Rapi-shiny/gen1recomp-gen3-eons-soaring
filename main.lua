@@ -6,6 +6,7 @@ return function(mod)
   local Player = require("src.core.game3.player")
   local Field = require("src.core.game3.field")
   local Effects = require("src.core.game3.field_effects")
+  local Audio = require("src.core.game3.audio")
   local Collision = require("src.core.game3.collision")
   local Connections = require("src.core.game3.connections")
   local Map = require("src.core.game3.map")
@@ -72,7 +73,7 @@ return function(mod)
     end
     Player.setVisible(true)
     Player.syncToHost(game)
-    state.mon, state.safe, state.hint = nil, nil, nil
+    state.mon, state.safe, state.hint, state.step = nil, nil, nil, nil
   end
 
   local function start(game, mon)
@@ -84,6 +85,8 @@ return function(mod)
     state.hint = nil
     rememberSafe(game)
     Player.setVisible(false)
+    if Effects.clearTallGrass then Effects.clearTallGrass() end
+    Audio.playCry(Pokemon.speciesOf(mon), 0)
   end
 
   local function cross(game, dir)
@@ -112,7 +115,22 @@ return function(mod)
 
   local function update(game, input)
     state.clock = state.clock + 1
-    if Player.moving then Player.tick(game); return end
+    local step = state.step
+    if step then
+      step.frame = step.frame + 1
+      Player.px = Player.cellX * 16 + (step.x - Player.cellX) * math.floor(step.frame * 16 / 5)
+      Player.py = Player.cellY * 16 + (step.y - Player.cellY) * math.floor(step.frame * 16 / 5)
+      if step.frame == 5 then
+        Player.cellX, Player.cellY = step.x, step.y
+        Player.targetX, Player.targetY = step.x, step.y
+        local session = Runtime.getSession()
+        if session then session.x, session.y, session.facing = step.x, step.y, Player.facing end
+        Player.syncToHost(game)
+        state.step = nil
+        rememberSafe(game)
+      end
+      return
+    end
     if Field.isLocked() or Runtime.uiBusy() then return end
     if input and input.wasPressed and input:wasPressed("start") then
       land(game, true)
@@ -132,12 +150,9 @@ return function(mod)
       if cross(game, dir) then state.hint = nil end
       return
     end
-    -- A completion callback prevents normal ground step events and encounters.
-    if Player.forceStep(dir, function() rememberSafe(game) end) then
-      Player.stepFrames = 5
-      state.hint = nil
-      Player.tick(game)
-    end
+    -- Move independently of Player.tick, which emits world.stepped.
+    state.step = { x = x, y = y, frame = 0 }
+    state.hint = nil
   end
 
   local function loadFlightArt(national)
