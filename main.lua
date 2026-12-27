@@ -344,7 +344,7 @@ return function(mod)
         end
         g.setColor(0, 0, 0, 0.48)
         g.polygon("fill", shadow)
-        drawSprite(x, y, scale * 0.75)
+        drawSprite(x, y, scale * 1.5)
         g.pop()
       end
     end
