@@ -245,6 +245,19 @@ return function(mod)
       if s and s.active and s.owner == Native.events then return end
       return originalInteract(game, ...)
     end
+    local originalBehind = Effects.drawBehind
+    function Effects.drawBehind(camX, camY, ...)
+      originalBehind(camX, camY, ...)
+      local s = Player._hoennSoaring
+      if s and s.active and s.owner == Native.events
+          and Pipelines.worldPipeline() ~= "supervoxel69" then
+        local g = love.graphics
+        g.push("all")
+        g.setColor(0, 0, 0, 0.48)
+        g.ellipse("fill", Player.px + 8 - (camX or 0), Player.py + 8 - (camY or 0), 8, 4)
+        g.pop()
+      end
+    end
     local originalFront = Effects.drawFront
     function Effects.drawFront(camX, camY, ...)
       originalFront(camX, camY, ...)
@@ -292,7 +305,8 @@ return function(mod)
         local sceneOk, scene = false, nil
         if type(lib.gen3) == "function" then sceneOk, scene = pcall(lib.gen3, "Scene") end
         local x, y = Player.px + 8, Player.py + 8
-        local height = sceneOk and scene and scene.placeAt and scene.placeAt(x, y) or 0
+        local height, shift = 0, 0
+        if sceneOk and scene and scene.placeAt then height, shift = scene.placeAt(x, y) end
         local w, h = 0, 0
         if loaded and voxel and voxel.size then w, h = voxel.size() end
         local rect = Renderer:frameRects()
@@ -302,6 +316,21 @@ return function(mod)
             if Renderer.mirrorsWorldOverride and Renderer.mirrorsWorldOverride() then sy = h - sy end
             g.push("all")
             g.origin()
+            local ground = {}
+            for i = 0, 11 do
+              local angle = i * math.pi / 6
+              local gx, gy = voxel.project(x + 8 * math.cos(angle), height or 0,
+                y + (shift or 0) + 4 * math.sin(angle))
+              if not (gx and gy) then break end
+              if Renderer.mirrorsWorldOverride and Renderer.mirrorsWorldOverride() then gy = h - gy end
+              ground[#ground + 1] = rect.vux + gx / w * rect.vuw
+              ground[#ground + 1] = rect.vuy + gy / h * rect.vuh
+            end
+            if #ground == 24 then
+              g.setScissor(rect.vux, rect.vuy, rect.vuw, rect.vuh)
+              g.setColor(0, 0, 0, 0.48)
+              g.polygon("fill", ground)
+            end
             drawSprite(rect.vux + sx / w * rect.vuw, rect.vuy + sy / h * rect.vuh + 18,
               rect.vuw / 240 * 0.75)
             g.pop()
