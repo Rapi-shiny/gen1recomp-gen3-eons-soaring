@@ -1,19 +1,19 @@
 # Hoenn Eons Soaring
 
-Fly over the outdoor maps of Pokémon Ruby, Sapphire and Emerald with Latios or Latias in Gen1Recomp.
+Fly over the outdoor maps of Pokémon Ruby, Sapphire, Emerald, FireRed and LeafGreen with Latios or Latias in Gen1Recomp.
 The mod adds a **SOAR** action to an eligible Pokémon's party menu.
 
 ## Requirements
 
 - Gen1Recomp 0.4.20 or newer
-- Pokémon Ruby, Sapphire or Emerald
+- Pokémon Ruby, Sapphire, Emerald, FireRed or LeafGreen
 - A conscious Latios or Latias in your party
 
 No HM or badge is required. Flight uses animated Red Rescue Team sprites when the optional pack is installed through IMPORTERS → Pokémon Mystery Dungeon. Otherwise, it uses the included Latias and Latios animation sheets.
 
 ## Installation
 
-Import `hoenn_eons_soaring-0.1.7.zip` through **MODS → Import mod .zip**, enable the mod
+Import `hoenn_eons_soaring-0.1.8.zip` through **MODS → Import mod .zip**, enable the mod
 for your game, and restart the game if prompted.
 
 ## Controls
@@ -30,10 +30,12 @@ for your game, and restart the game if prompted.
 ## Scope and limitations
 
 This is a free-flight adaptation of the remakes' soaring mechanic. It uses
-Emerald's existing maps and sprites. Disconnected maps and islands cannot be
+the active game's existing maps and sprites. Disconnected maps and islands cannot be
 reached by crossing map edges, and the mod does not add a separate 3D world map,
 hidden islands or new encounters. The voxel presentation depends on the
 SuperVoxel69 generation 3 API when that mod is active.
 
 The mod was developed against the Gen1Recomp 0.4.20 source. Visual behavior and
 map transitions should also be checked in the game.
+
+In FireRed and LeafGreen, Latios and Latias must be obtained through a compatible trade or an existing save.

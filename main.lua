@@ -13,7 +13,7 @@ return function(mod)
   local Map = require("src.core.game3.map")
   local Pokemon = require("src.core.game3.pokemon")
   local OwSprites = require("src.core.game3.ow_sprites")
-  local versions = { ruby = true, sapphire = true, emerald = true }
+  local versions = { ruby = true, sapphire = true, emerald = true, firered = true, leafgreen = true }
   local mountGraphics = { [380] = 187, [381] = 188 }
   local mountSheets = { [380] = { "latias", 14 }, [381] = { "latios", 12 } }
   local directionRow = { down = 0, right = 2, up = 4, left = 6 }
