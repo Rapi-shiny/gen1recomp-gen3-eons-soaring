@@ -183,7 +183,7 @@ return function(mod)
       height = image:getHeight() / 8, quads = {} }
   end
 
-  local function drawSprite(x, y, scale)
+  local function drawSprite(x, y, scale, tint)
     local mon = state.mon
     if not mon then return end
     local national = Pokemon.national(Pokemon.speciesOf(mon))
@@ -206,7 +206,7 @@ return function(mod)
         art.quads[key] = g.newQuad(sx, sy, art.width, art.height,
           art.image:getWidth(), art.image:getHeight())
       end
-      g.setColor(1, 1, 1, 1)
+      g.setColor(tint and tint[1] or 1, tint and tint[2] or 1, tint and tint[3] or 1, 1)
       g.draw(art.image, art.quads[key], x, y - 18 * scale, 0, scale, scale, anchorX, anchorY)
       return
     end
@@ -224,7 +224,7 @@ return function(mod)
     local scaleY = facing == "up" and -scale or scale
     local bob = math.sin(state.clock / 8) * 2
     local g = love.graphics
-    g.setColor(1, 1, 1, 1)
+    g.setColor(tint and tint[1] or 1, tint and tint[2] or 1, tint and tint[3] or 1, 1)
     g.draw(sprite.image, quad, x, y - 18 * scale + bob * scale, angle,
       scaleX, scaleY, sprite.width / 2, sprite.height / 2)
   end
@@ -306,6 +306,49 @@ return function(mod)
   end
   state.paperPosition = paperPosition
 
+  -- Papermon exposes the clock through timeOfDay.hours(). These outdoor
+  -- light colours follow its documented time-of-day palette.
+  local lightKeys = {
+    { 0, .39, .57, .86 }, { 4.5, .39, .57, .86 },
+    { 5.25, .62, .73, .93 }, { 6, .94, .94, .84 },
+    { 7.5, 1, 1, 1 }, { 15, 1, 1, 1 },
+    { 16.5, .95, 1, .88 }, { 18, .9, .93, .81 },
+    { 18.75, .62, .73, .93 }, { 19.5, .39, .57, .86 },
+    { 24, .39, .57, .86 },
+  }
+  local function paperLight()
+    local hour
+    if type(mod.find) == "function" then
+      local ok, paper = pcall(mod.find, "papermon")
+      local api = ok and paper and paper.exports and paper.exports.timeOfDay
+      if api and type(api.hours) == "function" then
+        local valid, value = pcall(api.hours)
+        if valid and type(value) == "number" and value == value and math.abs(value) < math.huge then
+          hour = value % 24
+        end
+      end
+    end
+    local target = { 1, 1, 1 }
+    if hour then
+      for i = 1, #lightKeys - 1 do
+        local a, b = lightKeys[i], lightKeys[i + 1]
+        if hour <= b[1] then
+          local t = (hour - a[1]) / (b[1] - a[1])
+          for c = 1, 3 do target[c] = a[c + 1] + (b[c + 1] - a[c + 1]) * t end
+          break
+        end
+      end
+    end
+    local now = love.timer and love.timer.getTime and love.timer.getTime() or nil
+    local current = state.paperTint or target
+    local blend = now and state.paperLightTime and math.min(1, math.max(0, now - state.paperLightTime) * 5) or 1
+    local tint = {}
+    for c = 1, 3 do tint[c] = current[c] + (target[c] - current[c]) * blend end
+    state.paperTint, state.paperLightTime = tint, now
+    return tint
+  end
+  state.paperLight = paperLight
+
   mod.hooks:wrap("ui.party.submenu", function(next, game, items, mon, ctx)
     local rows = next(game, items, mon, ctx)
     if type(rows) ~= "table" or not game or (ctx and ctx.battle)
@@ -344,7 +387,8 @@ return function(mod)
         end
         g.setColor(0, 0, 0, 0.48)
         g.polygon("fill", shadow)
-        drawSprite(x, y, scale * 1.5)
+        -- Tint the sprite like a Papermon actor while leaving the shadow dark.
+        drawSprite(x, y, scale * 1.5, paperLight())
         g.pop()
       end
     end

@@ -13,7 +13,7 @@ No HM or badge is required. Flight uses animated Red Rescue Team sprites when th
 
 ## Installation
 
-Import `hoenn_eons_soaring-0.1.13.zip` through **MODS → Import mod .zip**, enable the mod
+Import `hoenn_eons_soaring-0.1.14.zip` through **MODS → Import mod .zip**, enable the mod
 for your game, and restart the game if prompted.
 
 ## Controls
@@ -38,6 +38,11 @@ SuperVoxel69 generation 3 API when that mod is active.
 In Papermon’s 3D, Original and HGSS views, the flying Pokémon is drawn
 over the scene at twice its previous display size. Its ground shadow retains
 its size. Papermon Off retains the classic display.
+
+The flying sprite follows Papermon’s outdoor time-of-day colours when a clock
+provider is available. The foreground sprite uses a colour tint based on
+Papermon’s palette by Nexhas28. Local lights and scene shadows are not sampled.
+See [Papermon](https://github.com/Nexhas28/papermon) for its source and license.
 Disable SuperVoxel69 when using Papermon, as required by Papermon.
 
 The mod was developed against the Gen1Recomp 0.4.20 source. Visual behavior and
