@@ -1,0 +1,166 @@
+return function(mod)
+  local Input = require("src.core.Input")
+  local dirs = {up={0,-1},down={0,1},left={-1,0},right={1,0}}
+  local order = {"up","down","left","right"}
+  local rows = {down=0,right=2,up=4,left=6}
+  local flight
+  local duration = 0.14
+
+  local function eligible(mon)
+    if type(mon) ~= "table" or mon.isEgg or mon.egg or (tonumber(mon.hp) or 0) <= 0 then return end
+    local species = mon.species or mon.id
+    if tonumber(species) == 380 then return "latias" end
+    if tonumber(species) == 381 then return "latios" end
+    local name = tostring(species or ""):lower():gsub("[^a-z]", "")
+    return (name == "latias" or name == "latios") and name or nil
+  end
+
+  local function outdoor(field, map)
+    local zone = field and field:zone(map)
+    return zone and not zone.indoor and zone or nil
+  end
+
+  local function destination(field, p, x, y)
+    local zone = outdoor(field, p.map)
+    if not zone then return end
+    local block, owner = field:gridCell(p, x, y)
+    local map = block and field:block(block) and field:mapName(owner)
+    local nextZone = map and outdoor(field, map)
+    if nextZone and nextZone.matrix == zone.matrix then return map end
+  end
+
+  local function canLand(field, p)
+    if not outdoor(field, p.map) or p.rail ~= nil or p.upper then return false end
+    local tile = field:tile(p, p.x, p.y)
+    return (tile == "floor" or tile == "grass") and field:walkable(p, p.x, p.y)
+  end
+
+  local function restore(s)
+    local g, p = s.game, s.game.player
+    g.step, g.press, g.quickSaveAllowed = s.step, s.press, s.quickSaveAllowed
+    p.hidden = s.hidden
+    g.motion, g.pending, g.pendingTap = nil, nil, nil
+    flight = nil
+  end
+
+  local function finish(s, home)
+    local g, p = s.game, s.game.player
+    if not home and not canLand(g.field, p) then
+      g:notice("Land on open ground.")
+      return
+    end
+    local target = {map=p.map,x=p.x,y=p.y,dir=p.dir,seamless=true}
+    if home then
+      p.map, p.x, p.y, p.dir = s.home.map, s.home.x, s.home.y, s.home.dir
+      target = {map=p.map,x=p.x,y=p.y,dir=p.dir,seamless=true}
+    end
+    restore(s)
+    if g.field.clearAnimation then g.field:clearAnimation() end
+    if g.place then g:place(target)
+    elseif g.scene then g:scene("field") end
+  end
+
+  local function advance(s, dt)
+    local g, p = s.game, s.game.player
+    s.time = s.time + dt
+    g.time = g.time + dt
+    Input:step()
+    if Input:wasPressed("b") then s.land = true end
+    if Input:wasPressed("start") or Input:wasPressed("x") then s.returnHome = true end
+    if g.motion then
+      g.motion.elapsed = math.min(g.motion.duration, g.motion.elapsed + dt)
+      if g.motion.elapsed < g.motion.duration then return end
+      g.motion = nil
+    end
+    if s.returnHome then finish(s, true); return end
+    if s.land then s.land = nil; finish(s, false); return end
+    local dir
+    for _, key in ipairs(order) do if Input:isDown(key) then dir = key; break end end
+    if not dir then return end
+    p.dir = dir
+    local d = dirs[dir]
+    local x, y = p.x + d[1], p.y + d[2]
+    local map = destination(g.field, p, x, y)
+    if not map then return end
+    -- Keep native field interpolation while bypassing walking and encounters.
+    local from = {x=p.x,y=p.y,upper=p.upper}
+    p.map, p.x, p.y = map, x, y
+    g.motion = {x=-d[1], y=-d[2], from=from, elapsed=0, duration=duration, kind="floor"}
+  end
+
+  local function start(g, species)
+    local p, field = g and g.player, g and g.field
+    if flight or not p or not field or g.motion or p.cycling or not canLand(field, p) then return end
+    if p.services and (p.services.surf == p.map or p.services.dive) then return end
+    local s = {game=g, species=species, time=0, hidden=p.hidden,
+      home={map=p.map,x=p.x,y=p.y,dir=p.dir}, step=rawget(g,"step"),
+      press=rawget(g,"press"), quickSaveAllowed=rawget(g,"quickSaveAllowed")}
+    flight = s
+    p.hidden = true
+    g.pending, g.pendingTap, g.blocked, g.turned, g.afterEvent = nil, nil, nil, nil, nil
+    if field.clearAnimation then field:clearAnimation() end
+    if g.closeMenu then g:closeMenu() end
+    local nativeStep = g.step
+    g.step = function(self, dt)
+      if flight == s then return advance(s, dt or 1/60) end
+      return nativeStep(self, dt)
+    end
+    g.press = function(_, key)
+      if key == "b" then s.land = true
+      elseif key == "start" then s.returnHome = true end
+    end
+    g.quickSaveAllowed = function() return false end
+    if g.audio then pcall(g.audio.cry, g.audio, species == "latias" and 380 or 381) end
+  end
+
+  mod.hooks:wrap("ui.party.submenu", function(next, game, rowsList, mon, ctx)
+    local result = next(game, rowsList, mon, ctx)
+    local species = eligible(mon)
+    if type(result) ~= "table" or not species or not game or not game.player
+        or not outdoor(game.field, game.player.map) then return result end
+    local out = {}
+    for i, row in ipairs(result) do out[i] = row end
+    table.insert(out, 1, {label="SOAR", onSelect=function(selected, current)
+      if eligible(selected) == species then start(current, species) end
+    end})
+    return out
+  end)
+
+  mod.hooks:wrap("render.hud", function(next, game, viewport)
+    local result = next(game, viewport)
+    local s = flight
+    if not s or s.game ~= game or not viewport or not love or not love.graphics then return result end
+    local g = love.graphics
+    if not s.image then
+      local ok, image = pcall(function() return mod.assets:image(s.species .. ".png") end)
+      if not ok or not image then return result end
+      image:setFilter("nearest", "nearest")
+      s.image, s.quads = image, {}
+    end
+    local p = game.player
+    local t = game.motion and (1-game.motion.elapsed/game.motion.duration) or 0
+    local point = setmetatable({x=p.x+(game.motion and game.motion.x or 0)*t,
+      y=p.y+(game.motion and game.motion.y or 0)*t}, {__index=p})
+    local x, y = game.field:playerPoint(point)
+    if not x or not y then return result end
+    local cols = s.species == "latias" and 14 or 12
+    local w, h = s.image:getWidth()/cols, s.image:getHeight()/8
+    local frame = math.floor(s.time*6)%cols
+    local row = rows[p.dir] or 0
+    local key = row*cols+frame
+    if not s.quads[key] then
+      s.quads[key] = g.newQuad(frame*w,row*h,w,h,s.image:getWidth(),s.image:getHeight())
+    end
+    g.push("all"); g.origin()
+    g.translate(viewport.gameX,viewport.gameY)
+    g.scale(viewport.gameWidth/256,viewport.gameHeight/192)
+    g.setColor(0,0,0,.48); g.ellipse("fill",x,y,8,3)
+    g.setColor(1,1,1,1)
+    g.draw(s.image,s.quads[key],x,y-20+math.sin(s.time*5)*1.5,0,1.5,1.5,w/2,h/2)
+    g.pop()
+    return result
+  end)
+  mod.events:on("session.ending", function()
+    if flight then restore(flight) end
+  end)
+end

@@ -10,7 +10,10 @@ return function(mod)
 
   local function eligible(mon)
     if type(mon) ~= "table" or mon.isEgg or mon.egg or (tonumber(mon.hp) or 0) <= 0 then return end
-    local name = tostring(mon.species or ""):lower():gsub("[^a-z]", "")
+    local species = mon.species or mon.id
+    if tonumber(species) == 380 then return "latias" end
+    if tonumber(species) == 381 then return "latios" end
+    local name = tostring(species or ""):lower():gsub("[^a-z]", "")
     return (name == "latios" or name == "latias") and name or nil
   end
 

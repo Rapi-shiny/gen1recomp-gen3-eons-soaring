@@ -1,20 +1,20 @@
 # Eons Soaring
 
 Fly with Latios or Latias over outdoor maps in Pokémon Ruby, Sapphire, Emerald,
-FireRed, LeafGreen and HeartGold in Gen1Recomp.
+FireRed, LeafGreen, HeartGold, SoulSilver, Black and White in Gen1Recomp.
 
 ## Requirements
 
-- Gen1Recomp 0.4.25 or newer
+- Gen1Recomp 0.4.29 or newer
 - A conscious Latios or Latias in your party
 
-No HM or badge is required. The mod uses its included flight sheets on HeartGold.
+No HM or badge is required. The mod uses its included flight sheets on DS games.
 Gen 3 can also use the optional Red Rescue Team sprite pack through
 IMPORTERS → Pokémon Mystery Dungeon.
 
 ## Installation
 
-Import `hoenn_eons_soaring-0.2.1.zip` through **MODS → Import mod .zip**, enable
+Import `hoenn_eons_soaring-0.3.0.zip` through **MODS → Import mod .zip**, enable
 the mod for your game and restart if prompted. The internal ID is unchanged
 for existing installations.
 
@@ -27,7 +27,7 @@ for existing installations.
 
 ## Scope and limitations
 
-HeartGold uses its own field camera and map data. Flight can cross connected
+HeartGold and SoulSilver use their own field camera and map data. Flight can cross connected
 outdoor maps on the same matrix. Caves, interiors and disconnected regions are
 excluded. The flight sprite and shadow are drawn over the field. The mod does
 not add a separate world map or unlock inaccessible regions.
@@ -37,8 +37,10 @@ Papermon's outdoor time-of-day colours when a clock provider is available.
 Local lights and scene shadows are not sampled. Disable SuperVoxel69 when using
 Papermon, as required by Papermon.
 
-The HeartGold adaptation has been checked against the Gen1Recomp 0.4.25 source.
-In-game visual behavior and map transitions still need testing.
+Black and White use the Unova field projection. Flight is limited to connected
+outdoor maps on the same matrix. Land on walkable ground. The adaptation has been
+checked against the Gen1Recomp source. In-game visuals and map transitions still
+need testing.
 
 In FireRed and LeafGreen, Latios and Latias must be obtained through a compatible
 trade or an existing save.

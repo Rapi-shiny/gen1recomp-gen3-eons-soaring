@@ -1,7 +1,7 @@
 {
   "id": "hoenn_eons_soaring",
   "name": "Eons Soaring",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "api": 3,
   "entry": "main.lua",
   "profile": "content",
@@ -12,9 +12,12 @@
     "emerald",
     "firered",
     "leafgreen",
-    "heartgold"
+    "heartgold",
+    "soulsilver",
+    "black",
+    "white"
   ],
-  "game_version": ">=0.4.25",
+  "game_version": ">=0.4.29",
   "permissions": [
     "engine_internals"
   ],
@@ -26,5 +29,5 @@
       "version": ">=1.0.0"
     }
   ],
-  "description": "Soar over outdoor maps with Latios or Latias in Gen 3 and HeartGold."
+  "description": "Soar over outdoor maps with Latios or Latias in Gen 3, HeartGold, SoulSilver, Black and White."
 }

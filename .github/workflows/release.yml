@@ -45,7 +45,7 @@ jobs:
 
           archive = f'{mod_id}-{version}.zip'
           with ZipFile(archive, 'w', compression=ZIP_DEFLATED) as package:
-              for name in ('manifest.json', 'main.lua', 'heartgold.lua', 'flight_rules.lua', 'latias.png', 'latios.png', 'README.md'):
+              for name in ('manifest.json', 'main.lua', 'heartgold.lua', 'unova.lua', 'flight_rules.lua', 'latias.png', 'latios.png', 'README.md'):
                   package.write(name, name)
 
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:

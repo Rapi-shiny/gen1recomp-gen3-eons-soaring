@@ -1,6 +1,10 @@
 return function(mod)
-  if require("src.core.GameVersion").get() == "heartgold" then
+  local gameVersion = require("src.core.GameVersion").get()
+  if gameVersion == "heartgold" or gameVersion == "soulsilver" then
     return assert(load(assert(mod:read("heartgold.lua")), "@heartgold.lua"))()(mod)
+  end
+  if gameVersion == "black" or gameVersion == "white" then
+    return assert(load(assert(mod:read("unova.lua")), "@unova.lua"))()(mod)
   end
   local Rules = assert(load(assert(mod:read("flight_rules.lua")), "@flight_rules.lua"))()
   local Version = require("src.core.GameVersion")
