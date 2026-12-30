@@ -3,11 +3,51 @@ return function(mod)
   local Effects = require("src.core.game5.field.Effects")
   local Forest = require("src.core.game5.field.Forest")
   local Trace = require("src.core.game5.field.Trace")
+  local surface = assert(load(assert(mod:read("unova_surface.lua")), "@unova_surface.lua"))()()
   local dirs = {up={0,-1},down={0,1},left={-1,0},right={1,0}}
   local order = {"up","down","left","right"}
   local rows = {down=0,right=2,up=4,left=6}
   local flight
   local duration = 0.14
+
+  local function picture(s)
+    if not love or not love.graphics then return end
+    local g=love.graphics
+    if not s.image then
+      local ok,image=pcall(function() return mod.assets:image(s.species..".png") end)
+      if not ok or not image then return end
+      s.image,s.frames=image,{}
+      image:setFilter("nearest","nearest")
+    end
+    local cols=s.species=="latias" and 14 or 12
+    local w,h=s.image:getWidth()/cols,s.image:getHeight()/8
+    local frame=math.floor(s.time*6)%cols
+    local key=(rows[s.game.player.dir] or 0)*cols+frame
+    if not s.frames[key] then
+      local row=math.floor(key/cols)
+      local canvas=g.newCanvas(w,h)
+      local quad=g.newQuad(frame*w,row*h,w,h,s.image:getWidth(),s.image:getHeight())
+      g.push("all"); g.setCanvas(canvas); g.origin(); g.setShader(); g.setDepthMode()
+      g.setColor(1,1,1,1); g.setBlendMode("alpha","alphamultiply")
+      g.clear(0,0,0,0); g.draw(s.image,quad,0,0); g.pop()
+      canvas:setFilter("nearest","nearest")
+      s.frames[key]={image=canvas,width=w*2,height=h*2,feet=h}
+    end
+    return s.frames[key]
+  end
+
+  local function shadow(s)
+    if not love or not love.graphics then return end
+    if not s.shadow then
+      local g=love.graphics
+      local canvas=g.newCanvas(32,12)
+      g.push("all"); g.setCanvas(canvas); g.origin(); g.setShader(); g.setDepthMode()
+      g.clear(0,0,0,0); g.setColor(0,0,0,0.48)
+      g.ellipse("fill",16,6,14,4); g.pop()
+      s.shadow={image=canvas,width=32,height=12,feet=6}
+    end
+    return s.shadow
+  end
 
   local function eligible(mon)
     if type(mon) ~= "table" or mon.isEgg or mon.egg then return end
@@ -42,6 +82,9 @@ return function(mod)
     local g, p = s.game, s.game.player
     if Effects.step == s.effectsWrapper then Effects.step = s.effectsStep end
     if Forest.cameraHeight == s.cameraWrapper then Forest.cameraHeight = s.cameraHeight end
+    if g.field.cast == s.castWrapper then g.field.cast = s.cast end
+    for _,art in pairs(s.frames or {}) do art.image:release() end
+    if s.shadow then s.shadow.image:release() end
     Trace.reset(g.field)
     g.step, g.press, g.quickSaveAllowed = s.step, s.press, s.quickSaveAllowed
     p.hidden = s.hidden
@@ -70,16 +113,19 @@ return function(mod)
     local g, p = s.game, s.game.player
     s.time = s.time + dt
     g.time = g.time + dt
-    -- Brief dips can be the terrain underneath a bridge. Hold altitude
-    -- through those dips, then descend smoothly over sustained lower ground.
-    local ground = Forest.height(g.field, p, p.x, p.y, p.upper)
+    if s.surfaceX~=p.x or s.surfaceY~=p.y or s.surfaceMap~=p.map then
+      local base=Forest.height(g.field,p,p.x,p.y,p.upper)
+      s.surfaceHeight=surface(g.field,p,p.x,p.y,base)
+      s.surfaceX,s.surfaceY,s.surfaceMap=p.x,p.y,p.map
+    end
+    local ground=s.surfaceHeight
     if ground > s.altitude then
       s.lowerTime = 0
       s.altitude = math.min(ground, s.altitude + 64*dt)
     elseif ground < s.altitude - 0.5 then
       local previous = s.lowerTime or 0
       s.lowerTime = previous + dt
-      local descending = math.max(0, s.lowerTime - 0.7) - math.max(0, previous - 0.7)
+      local descending = math.max(0, s.lowerTime - 0.25) - math.max(0, previous - 0.25)
       s.altitude = math.max(ground, s.altitude - 24*descending)
     else
       s.lowerTime = 0
@@ -125,6 +171,25 @@ return function(mod)
       press=rawget(g,"press"), quickSaveAllowed=rawget(g,"quickSaveAllowed")}
     flight = s
     s.altitude = Forest.height(field, p, p.x, p.y, p.upper)
+    s.altitude = surface(field,p,p.x,p.y,s.altitude)
+    local cast=field.cast
+    s.cast=rawget(field,"cast")
+    s.castWrapper=function(f,player,time)
+      local list=cast(f,player,time)
+      if flight~=s or player~=p then return list end
+      local out={}
+      for i,npc in ipairs(list) do out[i]=npc end
+      local t=g.motion and (1-g.motion.elapsed/g.motion.duration) or 0
+      local x=p.x+(g.motion and g.motion.x or 0)*t
+      local y=p.y+(g.motion and g.motion.y or 0)*t
+      local floorHeight=Forest.height(f,p,x,y,p.upper)
+      out[#out+1]={id=-998,model=0,texture=1,kind="local",x=x,y=y,dir=p.dir,
+        lift=(s.surfaceHeight or s.altitude)-floorHeight+0.1,picture=function() return shadow(s) end}
+      out[#out+1]={id=-999,model=0,texture=1,kind="local",x=x,y=y,dir=p.dir,
+        lift=s.altitude+18-floorHeight,picture=function() return picture(s) end}
+      return out
+    end
+    field.cast=s.castWrapper
     s.cameraHeight = Forest.cameraHeight
     s.cameraWrapper = function(f, player, motion)
       if flight == s and f == field and player == p then return s.altitude end
@@ -180,40 +245,6 @@ return function(mod)
     return out
   end)
 
-  mod.hooks:wrap("render.hud", function(next, game, viewport)
-    local result = next(game, viewport)
-    local s = flight
-    if not s or s.game ~= game or not viewport or not love or not love.graphics then return result end
-    local g = love.graphics
-    if not s.image then
-      local ok, image = pcall(function() return mod.assets:image(s.species .. ".png") end)
-      if not ok or not image then return result end
-      image:setFilter("nearest", "nearest")
-      s.image, s.quads = image, {}
-    end
-    local p = game.player
-    local t = game.motion and (1-game.motion.elapsed/game.motion.duration) or 0
-    local point = setmetatable({x=p.x+(game.motion and game.motion.x or 0)*t,
-      y=p.y+(game.motion and game.motion.y or 0)*t}, {__index=p})
-    local x, y = game.field:playerPoint(point)
-    if not x or not y then return result end
-    local cols = s.species == "latias" and 14 or 12
-    local w, h = s.image:getWidth()/cols, s.image:getHeight()/8
-    local frame = math.floor(s.time*6)%cols
-    local row = rows[p.dir] or 0
-    local key = row*cols+frame
-    if not s.quads[key] then
-      s.quads[key] = g.newQuad(frame*w,row*h,w,h,s.image:getWidth(),s.image:getHeight())
-    end
-    g.push("all"); g.origin()
-    g.translate(viewport.gameX,viewport.gameY)
-    g.scale(viewport.gameWidth/256,viewport.gameHeight/192)
-    g.setColor(0,0,0,.48); g.ellipse("fill",x,y,8,3)
-    g.setColor(1,1,1,1)
-    g.draw(s.image,s.quads[key],x,y-20+math.sin(s.time*5)*1.5,0,1.5,1.5,w/2,h/2)
-    g.pop()
-    return result
-  end)
   mod.events:on("session.ending", function()
     if flight then restore(flight) end
   end)
