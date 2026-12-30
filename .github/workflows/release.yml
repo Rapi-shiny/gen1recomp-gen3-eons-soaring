@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - manifest.json
+      - .github/workflows/release.yml
 
 permissions:
   contents: read
@@ -59,12 +60,18 @@ jobs:
           RELEASE_TAG: ${{ steps.package.outputs.tag }}
           ARCHIVE: ${{ steps.package.outputs.archive }}
         run: |
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$ARCHIVE" --repo "$GITHUB_REPOSITORY" --clobber
-            exit 0
+          # A release can be created between the lookup and creation steps.
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" "$ARCHIVE" \
+              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Eons Soaring $RELEASE_TAG" \
+              --notes "Import the attached ZIP for a manual install, or update through the Gen1Recomp MODS panel." \
+              --generate-notes && exit 0
           fi
-          gh release create "$RELEASE_TAG" "$ARCHIVE" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Eons Soaring $RELEASE_TAG" \
-            --notes "Import the attached ZIP for a manual install, or use the Gen1Recomp launcher's MODS panel to update an install that already supports GitHub updates." \
-            --generate-notes
+          for attempt in 1 2 3 4 5; do
+            if gh release upload "$RELEASE_TAG" "$ARCHIVE" --repo "$GITHUB_REPOSITORY" --clobber; then
+              exit 0
+            fi
+            sleep $((attempt * 2))
+          done
+          exit 1
