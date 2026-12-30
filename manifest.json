@@ -1,7 +1,7 @@
 {
   "id": "hoenn_eons_soaring",
   "name": "Eons Soaring",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "api": 3,
   "entry": "main.lua",
   "profile": "content",

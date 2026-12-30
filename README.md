@@ -14,7 +14,7 @@ IMPORTERS → Pokémon Mystery Dungeon.
 
 ## Installation
 
-Import `hoenn_eons_soaring-0.3.0.zip` through **MODS → Import mod .zip**, enable
+Import `hoenn_eons_soaring-0.3.1.zip` through **MODS → Import mod .zip**, enable
 the mod for your game and restart if prompted. The internal ID is unchanged
 for existing installations.
 
@@ -24,6 +24,9 @@ for existing installations.
 2. Move with the directional controls. You can fly over water and obstacles.
 3. Press **B** on open, unoccupied ground to land.
 4. Press **START** to return to the takeoff tile.
+
+In Black and White, **SOAR** also appears indoors or for a fainted Latios or
+Latias. Selecting it explains why takeoff is unavailable.
 
 ## Scope and limitations
 

@@ -7,7 +7,7 @@ return function(mod)
   local duration = 0.14
 
   local function eligible(mon)
-    if type(mon) ~= "table" or mon.isEgg or mon.egg or (tonumber(mon.hp) or 0) <= 0 then return end
+    if type(mon) ~= "table" or mon.isEgg or mon.egg then return end
     local species = mon.species or mon.id
     if tonumber(species) == 380 then return "latias" end
     if tonumber(species) == 381 then return "latios" end
@@ -90,8 +90,16 @@ return function(mod)
 
   local function start(g, species)
     local p, field = g and g.player, g and g.field
-    if flight or not p or not field or g.motion or p.cycling or not canLand(field, p) then return end
-    if p.services and (p.services.surf == p.map or p.services.dive) then return end
+    local function unavailable(message)
+      if g and g.closeMenu then g:closeMenu() end
+      if g and g.notice then g:notice(message) end
+    end
+    if flight or not p or not field then return unavailable("Flight is unavailable here.") end
+    if not outdoor(field, p.map) then return unavailable("Go outside to soar.") end
+    if g.motion or p.cycling or not canLand(field, p)
+        or p.services and (p.services.surf == p.map or p.services.dive) then
+      return unavailable("Take off on open ground.")
+    end
     local s = {game=g, species=species, time=0, hidden=p.hidden,
       home={map=p.map,x=p.x,y=p.y,dir=p.dir}, step=rawget(g,"step"),
       press=rawget(g,"press"), quickSaveAllowed=rawget(g,"quickSaveAllowed")}
@@ -116,12 +124,17 @@ return function(mod)
   mod.hooks:wrap("ui.party.submenu", function(next, game, rowsList, mon, ctx)
     local result = next(game, rowsList, mon, ctx)
     local species = eligible(mon)
-    if type(result) ~= "table" or not species or not game or not game.player
-        or not outdoor(game.field, game.player.map) then return result end
+    if type(result) ~= "table" or not species or not game then return result end
     local out = {}
     for i, row in ipairs(result) do out[i] = row end
     table.insert(out, 1, {label="SOAR", onSelect=function(selected, current)
-      if eligible(selected) == species then start(current, species) end
+      if eligible(selected) ~= species then return end
+      if (tonumber(selected.hp) or 0) <= 0 then
+        if current.closeMenu then current:closeMenu() end
+        if current.notice then current:notice("Your Pokemon is unable to battle.") end
+        return
+      end
+      start(current, species)
     end})
     return out
   end)
