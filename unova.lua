@@ -1,6 +1,8 @@
 return function(mod)
   local Input = require("src.core.Input")
   local Effects = require("src.core.game5.field.Effects")
+  local Forest = require("src.core.game5.field.Forest")
+  local Trace = require("src.core.game5.field.Trace")
   local dirs = {up={0,-1},down={0,1},left={-1,0},right={1,0}}
   local order = {"up","down","left","right"}
   local rows = {down=0,right=2,up=4,left=6}
@@ -39,6 +41,8 @@ return function(mod)
   local function restore(s)
     local g, p = s.game, s.game.player
     if Effects.step == s.effectsWrapper then Effects.step = s.effectsStep end
+    if Forest.cameraHeight == s.cameraWrapper then Forest.cameraHeight = s.cameraHeight end
+    Trace.reset(g.field)
     g.step, g.press, g.quickSaveAllowed = s.step, s.press, s.quickSaveAllowed
     p.hidden = s.hidden
     g.motion, g.pending, g.pendingTap = nil, nil, nil
@@ -66,6 +70,10 @@ return function(mod)
     local g, p = s.game, s.game.player
     s.time = s.time + dt
     g.time = g.time + dt
+    -- Climb gradually when necessary, but never follow a lower surface
+    -- under a bridge while airborne.
+    local ground = Forest.height(g.field, p, p.x, p.y, p.upper)
+    if ground > s.altitude then s.altitude = math.min(ground, s.altitude + 64*dt) end
     Input:step()
     if Input:wasPressed("b") then s.land = true end
     if Input:wasPressed("start") or Input:wasPressed("x") then s.returnHome = true end
@@ -106,6 +114,14 @@ return function(mod)
       home={map=p.map,x=p.x,y=p.y,dir=p.dir}, step=rawget(g,"step"),
       press=rawget(g,"press"), quickSaveAllowed=rawget(g,"quickSaveAllowed")}
     flight = s
+    s.altitude = Forest.height(field, p, p.x, p.y, p.upper)
+    s.cameraHeight = Forest.cameraHeight
+    s.cameraWrapper = function(f, player, motion)
+      if flight == s and f == field and player == p then return s.altitude end
+      return s.cameraHeight(f, player, motion)
+    end
+    Forest.cameraHeight = s.cameraWrapper
+    Trace.reset(field)
     -- The field renderer requests grass effects even for hidden players.
     -- Suppress only the player effect while airborne; NPCs keep theirs.
     s.effectsStep = Effects.step

@@ -14,7 +14,7 @@ IMPORTERS → Pokémon Mystery Dungeon.
 
 ## Installation
 
-Import `hoenn_eons_soaring-0.3.2.zip` through **MODS → Import mod .zip**, enable
+Import `hoenn_eons_soaring-0.3.3.zip` through **MODS → Import mod .zip**, enable
 the mod for your game and restart if prompted. The internal ID is unchanged
 for existing installations.
 
@@ -44,6 +44,8 @@ Black and White use the Unova field projection. Flight is limited to connected
 outdoor maps on the same matrix. Land on walkable ground. The adaptation has been
 checked against the Gen1Recomp source. In-game visuals and map transitions still
 need testing.
+The flight camera holds its height over lower terrain and rises gradually
+when necessary.
 
 In FireRed and LeafGreen, Latios and Latias must be obtained through a compatible
 trade or an existing save.
