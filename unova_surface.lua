@@ -51,7 +51,9 @@ return function()
   return function(field,p,x,y,fallback,terrainOnly)
     local scene=field.scene
     if not scene or not scene.season or not field.cell then return fallback end
-    local highest=not terrainOnly and fallback or nil
+    -- Collision heights can jump at road tiles even when the rendered
+    -- surface is continuous. Prefer the mesh whenever it is available.
+    local highest=nil
     local cx,cz=floor(x/32),floor(y/32)
     -- Props may extend beyond the cell that owns them.
     for z=cz-1,cz+1 do for xx=cx-1,cx+1 do

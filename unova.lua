@@ -14,6 +14,16 @@ return function(mod)
   local cameraLift = 8
   local flightClearance = 32
   local heightTransition = 0.3
+  local heightTolerance = 4
+
+  local function stableHeight(previous, sampled)
+    -- Ignore small changes in the sampled surface until they accumulate.
+    -- This prevents tiny tile seams from making the flight plane bob.
+    if not previous or math.abs(sampled-previous)>heightTolerance then
+      return sampled
+    end
+    return previous
+  end
 
   local function picture(s)
     if not love or not love.graphics then return end
@@ -133,13 +143,15 @@ return function(mod)
     local base = Forest.height(g.field,p,x,y,p.upper)
     s.ground = surface(g.field,p,x,y,base)
     local blend = 1 - math.exp(-3 * math.max(0,dt) / heightTransition)
-    s.altitude = s.altitude + (s.ground-s.altitude)*blend
-    if math.abs(s.ground-s.altitude)<0.05 then s.altitude=s.ground end
+    s.flightTarget=stableHeight(s.flightTarget,s.ground)
+    s.altitude = s.altitude + (s.flightTarget-s.altitude)*blend
+    if math.abs(s.flightTarget-s.altitude)<0.05 then s.altitude=s.flightTarget end
     -- The camera follows the terrain mesh only. Trees, roofs and bridge
     -- props can raise the mount without pulling the entire view upward.
     local cameraGround=surface(g.field,p,x,y,base,true)
-    s.cameraAltitude=s.cameraAltitude+(cameraGround-s.cameraAltitude)*blend
-    if math.abs(cameraGround-s.cameraAltitude)<0.05 then s.cameraAltitude=cameraGround end
+    s.cameraTarget=stableHeight(s.cameraTarget,cameraGround)
+    s.cameraAltitude=s.cameraAltitude+(s.cameraTarget-s.cameraAltitude)*blend
+    if math.abs(s.cameraTarget-s.cameraAltitude)<0.05 then s.cameraAltitude=s.cameraTarget end
     s.shadowX,s.shadowY = x,y
     Input:step()
     if Input:wasPressed("b") then s.land = true end
@@ -180,8 +192,10 @@ return function(mod)
     s.altitude = Forest.height(field, p, p.x, p.y, p.upper)
     s.altitude = surface(field,p,p.x,p.y,s.altitude)
     s.ground = s.altitude
+    s.flightTarget=s.altitude
     local base=Forest.height(field,p,p.x,p.y,p.upper)
     s.cameraAltitude=surface(field,p,p.x,p.y,base,true)
+    s.cameraTarget=s.cameraAltitude
     local cast=field.cast
     s.cast=rawget(field,"cast")
     s.castWrapper=function(f,player,time)
