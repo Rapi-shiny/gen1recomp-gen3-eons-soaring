@@ -14,7 +14,7 @@ IMPORTERS → Pokémon Mystery Dungeon.
 
 ## Installation
 
-Import `hoenn_eons_soaring-0.3.8.zip` through **MODS → Import mod .zip**, enable
+Import `hoenn_eons_soaring-0.3.9.zip` through **MODS → Import mod .zip**, enable
 the mod for your game and restart if prompted. The internal ID is unchanged
 for existing installations.
 
@@ -49,7 +49,9 @@ including bridge decks and roofs. Height changes settle over about 0.3 seconds. 
 surface, and the flying sprite has a minimum clearance of 32 units (two tiles).
 The ground shadow is a horizontal mesh
 rendered with field depth testing. Complex models, transparent roofs and
-animated geometry may still need individual handling.
+animated geometry may still need individual handling. Small decorative props
+are excluded from flight height sampling, and the native walking-camera delay
+is disabled during flight to avoid double smoothing.
 
 In FireRed and LeafGreen, Latios and Latias must be obtained through a compatible
 trade or an existing save.

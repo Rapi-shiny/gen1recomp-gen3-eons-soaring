@@ -87,6 +87,7 @@ return function(mod)
     local g, p = s.game, s.game.player
     if Effects.step == s.effectsWrapper then Effects.step = s.effectsStep end
     if Forest.cameraHeight == s.cameraWrapper then Forest.cameraHeight = s.cameraHeight end
+    if Trace.offset == s.traceWrapper then Trace.offset = s.traceOffset end
     if g.field.cast == s.castWrapper then g.field.cast = s.cast end
     for _,art in pairs(s.frames or {}) do art.image:release() end
     if s.scene and s.scene.draw == s.drawWrapper then s.scene.draw = s.sceneDraw end
@@ -233,6 +234,14 @@ return function(mod)
       return s.cameraHeight(f, player, motion)
     end
     Forest.cameraHeight = s.cameraWrapper
+    -- Scene:draw adds the native delayed walking-camera offset after
+    -- cameraHeight. Flight already smooths its own altitude.
+    s.traceOffset=Trace.offset
+    s.traceWrapper=function(f,...)
+      if flight==s and f==field then return 0 end
+      return s.traceOffset(f,...)
+    end
+    Trace.offset=s.traceWrapper
     Trace.reset(field)
     -- The field renderer requests grass effects even for hidden players.
     -- Suppress only the player effect while airborne; NPCs keep theirs.

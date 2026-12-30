@@ -6,16 +6,19 @@ return function()
   local function bins(models)
     if cache[models] then return cache[models] end
     local out = {}
-    for _, model in ipairs(models) do
+    for modelIndex, model in ipairs(models) do
       local c, s = math.cos(model.angle or 0), math.sin(model.angle or 0)
       local triangles={}
+      local minX,maxX,minZ,maxZ=math.huge,-math.huge,math.huge,-math.huge
       for _, part in ipairs(model.parts or {}) do
         local mesh = part.mesh
         if mesh and not part.blended and (part.alpha or 1) >= 1 then
           local vertices = {}
           for i=1,mesh:getVertexCount() do
             local x,y,z = mesh:getVertex(i)
-            vertices[i] = {x*c+z*s+(model.x or 0), y+(model.y or 0), -x*s+z*c+(model.z or 0)}
+            local vx,vz=x*c+z*s+(model.x or 0), -x*s+z*c+(model.z or 0)
+            vertices[i] = {vx, y+(model.y or 0), vz}
+            minX,maxX,minZ,maxZ=min(minX,vx),max(maxX,vx),min(minZ,vz),max(maxZ,vz)
           end
           for i=1,#vertices-2,3 do
             local a,b,d = vertices[i],vertices[i+1],vertices[i+2]
@@ -26,8 +29,12 @@ return function()
           end
         end
       end
-      -- Include roofs and other opaque props so flight stays above them.
-      for _,tri in ipairs(triangles) do
+      -- Small props (signs, flowers and similar decorations) are not
+      -- flight surfaces. Retain the terrain and broad structures such as
+      -- bridge decks and roofs.
+      local width,depth=maxX-minX,maxZ-minZ
+      local surfaceModel=modelIndex==1 or math.min(width,depth)>=12 and width*depth>=768
+      if surfaceModel then for _,tri in ipairs(triangles) do
         local a,b,d=tri[1],tri[2],tri[3]
         local x1,x2=floor(min(a[1],b[1],d[1])/16),floor(max(a[1],b[1],d[1])/16)
         local z1,z2=floor(min(a[3],b[3],d[3])/16),floor(max(a[3],b[3],d[3])/16)
@@ -36,7 +43,7 @@ return function()
           out[key]=out[key] or {}
           out[key][#out[key]+1]=tri
         end end
-      end
+      end end
     end
     cache[models]=out
     return out
