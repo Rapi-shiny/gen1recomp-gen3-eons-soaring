@@ -84,6 +84,8 @@ return function(mod)
     if Forest.cameraHeight == s.cameraWrapper then Forest.cameraHeight = s.cameraHeight end
     if g.field.cast == s.castWrapper then g.field.cast = s.cast end
     for _,art in pairs(s.frames or {}) do art.image:release() end
+    if s.scene and s.scene.draw == s.drawWrapper then s.scene.draw = s.sceneDraw end
+    if s.shadowMesh then s.shadowMesh:release() end
     if s.shadow then s.shadow.image:release() end
     Trace.reset(g.field)
     g.step, g.press, g.quickSaveAllowed = s.step, s.press, s.quickSaveAllowed
@@ -113,31 +115,22 @@ return function(mod)
     local g, p = s.game, s.game.player
     s.time = s.time + dt
     g.time = g.time + dt
-    if s.surfaceX~=p.x or s.surfaceY~=p.y or s.surfaceMap~=p.map then
-      local base=Forest.height(g.field,p,p.x,p.y,p.upper)
-      s.surfaceHeight=surface(g.field,p,p.x,p.y,base)
-      s.surfaceX,s.surfaceY,s.surfaceMap=p.x,p.y,p.map
+    -- Advance horizontal motion first, then sample the actual surface below
+    -- the interpolated position. Height changes must never be smoothed.
+    if g.motion then
+      g.motion.elapsed = math.min(g.motion.duration, g.motion.elapsed + dt)
+      if g.motion.elapsed >= g.motion.duration then g.motion = nil end
     end
-    local ground=s.surfaceHeight
-    if ground > s.altitude then
-      s.lowerTime = 0
-      s.altitude = math.min(ground, s.altitude + 64*dt)
-    elseif ground < s.altitude - 0.5 then
-      local previous = s.lowerTime or 0
-      s.lowerTime = previous + dt
-      local descending = math.max(0, s.lowerTime - 0.25) - math.max(0, previous - 0.25)
-      s.altitude = math.max(ground, s.altitude - 24*descending)
-    else
-      s.lowerTime = 0
-    end
+    local t = g.motion and (1-g.motion.elapsed/g.motion.duration) or 0
+    local x = p.x + (g.motion and g.motion.x or 0)*t
+    local y = p.y + (g.motion and g.motion.y or 0)*t
+    local base = Forest.height(g.field,p,x,y,p.upper)
+    s.altitude = surface(g.field,p,x,y,base)
+    s.shadowX,s.shadowY = x,y
     Input:step()
     if Input:wasPressed("b") then s.land = true end
     if Input:wasPressed("start") or Input:wasPressed("x") then s.returnHome = true end
-    if g.motion then
-      g.motion.elapsed = math.min(g.motion.duration, g.motion.elapsed + dt)
-      if g.motion.elapsed < g.motion.duration then return end
-      g.motion = nil
-    end
+    if g.motion then return end
     if s.returnHome then finish(s, true); return end
     if s.land then s.land = nil; finish(s, false); return end
     local dir
@@ -183,13 +176,48 @@ return function(mod)
       local x=p.x+(g.motion and g.motion.x or 0)*t
       local y=p.y+(g.motion and g.motion.y or 0)*t
       local floorHeight=Forest.height(f,p,x,y,p.upper)
-      out[#out+1]={id=-998,model=0,texture=1,kind="local",x=x,y=y,dir=p.dir,
-        lift=(s.surfaceHeight or s.altitude)-floorHeight+0.1,picture=function() return shadow(s) end}
       out[#out+1]={id=-999,model=0,texture=1,kind="local",x=x,y=y,dir=p.dir,
         lift=s.altitude+18-floorHeight,picture=function() return picture(s) end}
       return out
     end
     field.cast=s.castWrapper
+    -- Draw the shadow as a horizontal world-space mesh using the same
+    -- projection and depth buffer as the field, so it cannot be sliced like
+    -- a vertical sprite billboard.
+    local scene=field:view()
+    s.scene,s.sceneDraw=scene,rawget(scene,"draw")
+    local nativeDraw=scene.draw
+    s.drawWrapper=function(sc,...)
+      nativeDraw(sc,...)
+      if flight~=s or sc.pass and sc.pass~="actors" or not sc.view or not love or not love.graphics then return end
+      local lg=love.graphics
+      local v=sc.view
+      local art=shadow(s)
+      if not s.shadowMesh then
+        local format={{"VertexPosition","float",3},{"VertexTexCoord","float",2},
+          {"VertexColor","byte",4},{"VertexNormal","float",4}}
+        s.shadowMesh=lg.newMesh(format,{
+          {-10,0,-5,0,0,1,1,1,1,0,1,0,0},
+          {10,0,-5,1,0,1,1,1,1,0,1,0,0},
+          {10,0,5,1,1,1,1,1,1,0,1,0,0},
+          {-10,0,5,0,1,1,1,1,1,0,1,0,0}
+        },"fan","static")
+        s.shadowMesh:setTexture(art.image)
+      end
+      lg.push("all"); lg.translate(128,96); lg.scale(v.scale/2,v.scale/2)
+      lg.setShader(sc.shader); lg.setDepthMode("lequal",false)
+      lg.setMeshCullMode("none"); lg.setColor(1,1,1,1)
+      local sh=sc.shader
+      sh:send("actor",false); sh:send("shadow",false); sh:send("lit",false)
+      sh:send("light",{1,1,1}); sh:send("tone",{-1,-1,-1})
+      sh:send("coverage",0); sh:send("dissolve",0); sh:send("scroll",{0,0})
+      sh:send("fogRange",{0,0}); sh:send("lamp",0); sh:send("nearer",0)
+      sh:send("turn",{1,0})
+      sh:send("offset",{((s.shadowX or p.x)+0.5)*16-v.x,
+        s.altitude+1.5-v.y,((s.shadowY or p.y)+0.5)*16-v.z})
+      lg.draw(s.shadowMesh); lg.pop()
+    end
+    scene.draw=s.drawWrapper
     s.cameraHeight = Forest.cameraHeight
     s.cameraWrapper = function(f, player, motion)
       if flight == s and f == field and player == p then return s.altitude end

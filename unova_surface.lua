@@ -6,10 +6,9 @@ return function()
   local function bins(models)
     if cache[models] then return cache[models] end
     local out = {}
-    for modelIndex, model in ipairs(models) do
+    for _, model in ipairs(models) do
       local c, s = math.cos(model.angle or 0), math.sin(model.angle or 0)
       local triangles={}
-      local lx,hx,lz,hz,ly,hy=math.huge,-math.huge,math.huge,-math.huge,math.huge,-math.huge
       for _, part in ipairs(model.parts or {}) do
         local mesh = part.mesh
         if mesh and not part.blended and (part.alpha or 1) >= 1 then
@@ -17,7 +16,6 @@ return function()
           for i=1,mesh:getVertexCount() do
             local x,y,z = mesh:getVertex(i)
             vertices[i] = {x*c+z*s+(model.x or 0), y+(model.y or 0), -x*s+z*c+(model.z or 0)}
-            lx,hx,lz,hz,ly,hy=min(lx,x),max(hx,x),min(lz,z),max(hz,z),min(ly,y),max(hy,y)
           end
           for i=1,#vertices-2,3 do
             local a,b,d = vertices[i],vertices[i+1],vertices[i+2]
@@ -28,22 +26,16 @@ return function()
           end
         end
       end
-      -- Include the terrain and low, elongated structures such as decks.
-      -- Tall trees and buildings remain occluders, not flight surfaces.
-      local width,depth=hx-lx,hz-lz
-      local span=math.max(width,depth)
-      if modelIndex==1 or span>=48 and span>=1.35*math.max(1,math.min(width,depth))
-          and hy-ly<=span*0.55 then
-        for _,tri in ipairs(triangles) do
-          local a,b,d=tri[1],tri[2],tri[3]
-          local x1,x2=floor(min(a[1],b[1],d[1])/16),floor(max(a[1],b[1],d[1])/16)
-          local z1,z2=floor(min(a[3],b[3],d[3])/16),floor(max(a[3],b[3],d[3])/16)
-          for z=z1,z2 do for x=x1,x2 do
-            local key=x..":"..z
-            out[key]=out[key] or {}
-            out[key][#out[key]+1]=tri
-          end end
-        end
+      -- Include roofs and other opaque props so flight stays above them.
+      for _,tri in ipairs(triangles) do
+        local a,b,d=tri[1],tri[2],tri[3]
+        local x1,x2=floor(min(a[1],b[1],d[1])/16),floor(max(a[1],b[1],d[1])/16)
+        local z1,z2=floor(min(a[3],b[3],d[3])/16),floor(max(a[3],b[3],d[3])/16)
+        for z=z1,z2 do for x=x1,x2 do
+          local key=x..":"..z
+          out[key]=out[key] or {}
+          out[key][#out[key]+1]=tri
+        end end
       end
     end
     cache[models]=out
