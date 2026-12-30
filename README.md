@@ -14,7 +14,7 @@ IMPORTERS → Pokémon Mystery Dungeon.
 
 ## Installation
 
-Import `hoenn_eons_soaring-0.3.12.zip` through **MODS → Import mod .zip**, enable
+Import `hoenn_eons_soaring-0.3.13.zip` through **MODS → Import mod .zip**, enable
 the mod for your game and restart if prompted. The internal ID is unchanged
 for existing installations.
 
@@ -50,8 +50,9 @@ mount's height over bridge decks and roofs. Height changes settle over about
 before reaching roofs. Small changes of up to 4 field units are ignored to reduce
 bobbing at terrain seams. The camera sits 8 field units above that
 surface, and the flying sprite has a minimum clearance of 32 units (two tiles).
-The ground shadow is a horizontal mesh
-rendered with field depth testing. Complex models, transparent roofs and
+The ground shadow is a mesh draped over the terrain at the mount's
+interpolated world position, independently of flight height and props. It uses
+field depth testing. Complex models, transparent roofs and
 animated geometry may still need individual handling. Small decorative props
 are excluded from flight height sampling, and the native walking-camera delay
 is disabled during flight to avoid double smoothing.

@@ -179,7 +179,7 @@ return function(mod)
     s.cameraTarget=stableHeight(s.cameraTarget,cameraGround)
     s.cameraAltitude=s.cameraAltitude+(s.cameraTarget-s.cameraAltitude)*blend
     if math.abs(s.cameraTarget-s.cameraAltitude)<0.05 then s.cameraAltitude=s.cameraTarget end
-    s.shadowX,s.shadowY = x,y
+    s.shadowX,s.shadowY,s.shadowDirty = x,y,true
     Input:step()
     if Input:wasPressed("b") then s.land = true end
     if Input:wasPressed("start") or Input:wasPressed("x") then s.returnHome = true end
@@ -223,6 +223,7 @@ return function(mod)
     local base=Forest.height(field,p,p.x,p.y,p.upper)
     s.cameraAltitude=surface(field,p,p.x,p.y,base,true)
     s.cameraTarget=s.cameraAltitude
+    s.shadowX,s.shadowY,s.shadowDirty=p.x,p.y,true
     local cast=field.cast
     s.cast=rawget(field,"cast")
     s.castWrapper=function(f,player,time)
@@ -251,16 +252,35 @@ return function(mod)
       local lg=love.graphics
       local v=sc.view
       local art=shadow(s)
-      if not s.shadowMesh then
-        local format={{"VertexPosition","float",3},{"VertexTexCoord","float",2},
-          {"VertexColor","byte",4},{"VertexNormal","float",4}}
-        s.shadowMesh=lg.newMesh(format,{
-          {-10,0,-5,0,0,1,1,1,1,0,1,0,0},
-          {10,0,-5,1,0,1,1,1,1,0,1,0,0},
-          {10,0,5,1,1,1,1,1,1,0,1,0,0},
-          {-10,0,5,0,1,1,1,1,1,0,1,0,0}
-        },"fan","static")
-        s.shadowMesh:setTexture(art.image)
+      -- Drape the shadow onto the actual terrain. Its world position
+      -- follows the same interpolated tile coordinates as the mount, while
+      -- its height is independent of flight altitude and scenery props.
+      if s.shadowDirty or not s.shadowMesh then
+        local sx,sy=s.shadowX or p.x,s.shadowY or p.y
+        local points={}
+        for j=0,2 do for i=0,2 do
+          local dx,dz=(i-1)*10,(j-1)*5
+          local x,y=sx+dx/16,sy+dz/16
+          local base=Forest.height(field,p,x,y,p.upper)
+          local h=surface(field,p,x,y,base,true)
+          points[j*3+i+1]={dx,h+1.5,dz,i/2,j/2,1,1,1,1,0,1,0,0}
+        end end
+        local vertices={}
+        for j=0,1 do for i=0,1 do
+          local n=j*3+i+1
+          for _,k in ipairs({n,n+1,n+4,n,n+4,n+3}) do
+            vertices[#vertices+1]=points[k]
+          end
+        end end
+        if not s.shadowMesh then
+          local format={{"VertexPosition","float",3},{"VertexTexCoord","float",2},
+            {"VertexColor","byte",4},{"VertexNormal","float",4}}
+          s.shadowMesh=lg.newMesh(format,vertices,"triangles","dynamic")
+          s.shadowMesh:setTexture(art.image)
+        else
+          s.shadowMesh:setVertices(vertices)
+        end
+        s.shadowDirty=false
       end
       lg.push("all"); lg.translate(128,96); lg.scale(v.scale/2,v.scale/2)
       lg.setShader(sc.shader); lg.setDepthMode("lequal",false)
@@ -272,7 +292,7 @@ return function(mod)
       sh:send("fogRange",{0,0}); sh:send("lamp",0); sh:send("nearer",0)
       sh:send("turn",{1,0})
       sh:send("offset",{((s.shadowX or p.x)+0.5)*16-v.x,
-        (s.ground or s.altitude)+1.5-v.y,((s.shadowY or p.y)+0.5)*16-v.z})
+        -v.y,((s.shadowY or p.y)+0.5)*16-v.z})
       lg.draw(s.shadowMesh); lg.pop()
     end
     scene.draw=s.drawWrapper

@@ -55,8 +55,13 @@ return function()
     -- surface is continuous. Prefer the mesh whenever it is available.
     local highest=nil
     local cx,cz=floor(x/32),floor(y/32)
-    -- Props may extend beyond the cell that owns them.
-    for z=cz-1,cz+1 do for xx=cx-1,cx+1 do
+    -- Terrain is owned by one block; only props can overhang neighbors.
+    local x1,x2,z1,z2=cx-1,cx+1,cz-1,cz+1
+    if terrainOnly then
+      x1,x2=floor((x+0.5)/32),floor((x+0.5)/32)
+      z1,z2=floor((y+0.5)/32),floor((y+0.5)/32)
+    end
+    for z=z1,z2 do for xx=x1,x2 do
       local index,owner=field:cell(p,xx,z)
       local map=index and field:mapName(owner)
       local zone=map and field:zone(map)
