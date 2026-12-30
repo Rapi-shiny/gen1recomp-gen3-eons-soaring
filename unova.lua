@@ -70,10 +70,20 @@ return function(mod)
     local g, p = s.game, s.game.player
     s.time = s.time + dt
     g.time = g.time + dt
-    -- Climb gradually when necessary, but never follow a lower surface
-    -- under a bridge while airborne.
+    -- Brief dips can be the terrain underneath a bridge. Hold altitude
+    -- through those dips, then descend smoothly over sustained lower ground.
     local ground = Forest.height(g.field, p, p.x, p.y, p.upper)
-    if ground > s.altitude then s.altitude = math.min(ground, s.altitude + 64*dt) end
+    if ground > s.altitude then
+      s.lowerTime = 0
+      s.altitude = math.min(ground, s.altitude + 64*dt)
+    elseif ground < s.altitude - 0.5 then
+      local previous = s.lowerTime or 0
+      s.lowerTime = previous + dt
+      local descending = math.max(0, s.lowerTime - 0.7) - math.max(0, previous - 0.7)
+      s.altitude = math.max(ground, s.altitude - 24*descending)
+    else
+      s.lowerTime = 0
+    end
     Input:step()
     if Input:wasPressed("b") then s.land = true end
     if Input:wasPressed("start") or Input:wasPressed("x") then s.returnHome = true end
