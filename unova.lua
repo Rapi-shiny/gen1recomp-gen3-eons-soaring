@@ -9,6 +9,10 @@ return function(mod)
   local rows = {down=0,right=2,up=4,left=6}
   local flight
   local duration = 0.14
+  -- Field units (16 per tile). Keep the camera close to the surface
+  -- while reserving enough clearance for the flying sprite.
+  local cameraLift = 8
+  local flightClearance = 32
 
   local function picture(s)
     if not love or not love.graphics then return end
@@ -177,7 +181,7 @@ return function(mod)
       local y=p.y+(g.motion and g.motion.y or 0)*t
       local floorHeight=Forest.height(f,p,x,y,p.upper)
       out[#out+1]={id=-999,model=0,texture=1,kind="local",x=x,y=y,dir=p.dir,
-        lift=s.altitude+18-floorHeight,picture=function() return picture(s) end}
+        lift=s.altitude+flightClearance-floorHeight,picture=function() return picture(s) end}
       return out
     end
     field.cast=s.castWrapper
@@ -220,7 +224,7 @@ return function(mod)
     scene.draw=s.drawWrapper
     s.cameraHeight = Forest.cameraHeight
     s.cameraWrapper = function(f, player, motion)
-      if flight == s and f == field and player == p then return s.altitude end
+      if flight == s and f == field and player == p then return s.altitude+cameraLift end
       return s.cameraHeight(f, player, motion)
     end
     Forest.cameraHeight = s.cameraWrapper

@@ -14,7 +14,7 @@ IMPORTERS → Pokémon Mystery Dungeon.
 
 ## Installation
 
-Import `hoenn_eons_soaring-0.3.6.zip` through **MODS → Import mod .zip**, enable
+Import `hoenn_eons_soaring-0.3.7.zip` through **MODS → Import mod .zip**, enable
 the mod for your game and restart if prompted. The internal ID is unchanged
 for existing installations.
 
@@ -45,7 +45,9 @@ outdoor maps on the same matrix. Land on walkable ground. The adaptation has bee
 checked against the Gen1Recomp source. In-game visuals and map transitions still
 need testing.
 The flight camera immediately follows the highest sampled opaque surface,
-including bridge decks and roofs. The ground shadow is a horizontal mesh
+including bridge decks and roofs. The camera sits 8 field units above that
+surface, and the flying sprite has a minimum clearance of 32 units (two tiles).
+The ground shadow is a horizontal mesh
 rendered with field depth testing. Complex models, transparent roofs and
 animated geometry may still need individual handling.
 
