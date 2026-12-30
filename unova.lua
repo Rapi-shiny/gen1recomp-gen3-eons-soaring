@@ -127,6 +127,32 @@ return function(mod)
     elseif g.scene then g:scene("field") end
   end
 
+  -- Preview structures along the direction of travel so the mount can
+  -- climb before its sprite intersects a roof. Cache by tile and direction.
+  local function previewHeight(s,field,p,x,y,ground)
+    local d=dirs[p.dir]
+    if not d or not s.game.motion then
+      s.previewKey,s.preview=nil,nil
+      return ground
+    end
+    local tx,ty=math.floor(x+0.5),math.floor(y+0.5)
+    local key=p.map..":"..tx..":"..ty..":"..p.dir
+    if key~=s.previewKey then
+      local highest
+      for n=1,3 do
+        local ax,ay=tx+d[1]*n,ty+d[2]*n
+        if destination(field,p,ax,ay) then
+          local base=Forest.height(field,p,ax,ay,p.upper)
+          local h=surface(field,p,ax,ay,base)
+          local terrain=surface(field,p,ax,ay,base,true)
+          if h>terrain+8 then highest=math.max(highest or h,h) end
+        end
+      end
+      s.previewKey,s.preview=key,highest
+    end
+    return math.max(ground,s.preview or ground)
+  end
+
   local function advance(s, dt)
     local g, p = s.game, s.game.player
     s.time = s.time + dt
@@ -143,7 +169,8 @@ return function(mod)
     local base = Forest.height(g.field,p,x,y,p.upper)
     s.ground = surface(g.field,p,x,y,base)
     local blend = 1 - math.exp(-3 * math.max(0,dt) / heightTransition)
-    s.flightTarget=stableHeight(s.flightTarget,s.ground)
+    local flightGround=previewHeight(s,g.field,p,x,y,s.ground)
+    s.flightTarget=stableHeight(s.flightTarget,flightGround)
     s.altitude = s.altitude + (s.flightTarget-s.altitude)*blend
     if math.abs(s.flightTarget-s.altitude)<0.05 then s.altitude=s.flightTarget end
     -- The camera follows the terrain mesh only. Trees, roofs and bridge
