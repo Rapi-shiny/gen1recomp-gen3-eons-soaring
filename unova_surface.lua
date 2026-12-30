@@ -24,7 +24,7 @@ return function()
             local a,b,d = vertices[i],vertices[i+1],vertices[i+2]
             local det = (b[3]-d[3])*(a[1]-d[1])+(d[1]-b[1])*(a[3]-d[3])
             if math.abs(det)>0.01 then
-              triangles[#triangles+1]={a,b,d,det}
+              triangles[#triangles+1]={a,b,d,det,modelIndex}
             end
           end
         end
@@ -48,10 +48,10 @@ return function()
     cache[models]=out
     return out
   end
-  return function(field,p,x,y,fallback)
+  return function(field,p,x,y,fallback,terrainOnly)
     local scene=field.scene
     if not scene or not scene.season or not field.cell then return fallback end
-    local highest=fallback
+    local highest=not terrainOnly and fallback or nil
     local cx,cz=floor(x/32),floor(y/32)
     -- Props may extend beyond the cell that owns them.
     for z=cz-1,cz+1 do for xx=cx-1,cx+1 do
@@ -66,13 +66,13 @@ return function()
           local a,b,d,det=tri[1],tri[2],tri[3],tri[4]
           local u=((b[3]-d[3])*(px-d[1])+(d[1]-b[1])*(pz-d[3]))/det
           local v=((d[3]-a[3])*(px-d[1])+(a[1]-d[1])*(pz-d[3]))/det
-          if u>=0 and v>=0 and u+v<=1 then
+          if (not terrainOnly or tri[5]==1) and u>=0 and v>=0 and u+v<=1 then
             local h=u*a[2]+v*b[2]+(1-u-v)*d[2]
-            if h>highest then highest=h end
+            if not highest or h>highest then highest=h end
           end
         end
       end
     end end
-    return highest
+    return highest or fallback
   end
 end

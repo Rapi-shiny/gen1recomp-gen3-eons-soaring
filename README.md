@@ -14,7 +14,7 @@ IMPORTERS → Pokémon Mystery Dungeon.
 
 ## Installation
 
-Import `hoenn_eons_soaring-0.3.9.zip` through **MODS → Import mod .zip**, enable
+Import `hoenn_eons_soaring-0.3.10.zip` through **MODS → Import mod .zip**, enable
 the mod for your game and restart if prompted. The internal ID is unchanged
 for existing installations.
 
@@ -44,8 +44,9 @@ Black and White use the Unova field projection. Flight is limited to connected
 outdoor maps on the same matrix. Land on walkable ground. The adaptation has been
 checked against the Gen1Recomp source. In-game visuals and map transitions still
 need testing.
-The flight camera smoothly follows the highest sampled opaque surface,
-including bridge decks and roofs. Height changes settle over about 0.3 seconds. The camera sits 8 field units above that
+The flight camera smoothly follows the terrain mesh, independently of the
+mount's height over bridge decks and roofs. Height changes settle over about
+0.3 seconds. The camera sits 8 field units above that
 surface, and the flying sprite has a minimum clearance of 32 units (two tiles).
 The ground shadow is a horizontal mesh
 rendered with field depth testing. Complex models, transparent roofs and

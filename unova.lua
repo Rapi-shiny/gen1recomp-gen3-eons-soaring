@@ -135,6 +135,11 @@ return function(mod)
     local blend = 1 - math.exp(-3 * math.max(0,dt) / heightTransition)
     s.altitude = s.altitude + (s.ground-s.altitude)*blend
     if math.abs(s.ground-s.altitude)<0.05 then s.altitude=s.ground end
+    -- The camera follows the terrain mesh only. Trees, roofs and bridge
+    -- props can raise the mount without pulling the entire view upward.
+    local cameraGround=surface(g.field,p,x,y,base,true)
+    s.cameraAltitude=s.cameraAltitude+(cameraGround-s.cameraAltitude)*blend
+    if math.abs(cameraGround-s.cameraAltitude)<0.05 then s.cameraAltitude=cameraGround end
     s.shadowX,s.shadowY = x,y
     Input:step()
     if Input:wasPressed("b") then s.land = true end
@@ -175,6 +180,8 @@ return function(mod)
     s.altitude = Forest.height(field, p, p.x, p.y, p.upper)
     s.altitude = surface(field,p,p.x,p.y,s.altitude)
     s.ground = s.altitude
+    local base=Forest.height(field,p,p.x,p.y,p.upper)
+    s.cameraAltitude=surface(field,p,p.x,p.y,base,true)
     local cast=field.cast
     s.cast=rawget(field,"cast")
     s.castWrapper=function(f,player,time)
@@ -230,7 +237,7 @@ return function(mod)
     scene.draw=s.drawWrapper
     s.cameraHeight = Forest.cameraHeight
     s.cameraWrapper = function(f, player, motion)
-      if flight == s and f == field and player == p then return s.altitude+cameraLift end
+      if flight == s and f == field and player == p then return s.cameraAltitude+cameraLift end
       return s.cameraHeight(f, player, motion)
     end
     Forest.cameraHeight = s.cameraWrapper
