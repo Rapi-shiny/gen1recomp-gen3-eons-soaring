@@ -1,5 +1,6 @@
 return function(mod)
   local Input = require("src.core.Input")
+  local Effects = require("src.core.game5.field.Effects")
   local dirs = {up={0,-1},down={0,1},left={-1,0},right={1,0}}
   local order = {"up","down","left","right"}
   local rows = {down=0,right=2,up=4,left=6}
@@ -37,6 +38,7 @@ return function(mod)
 
   local function restore(s)
     local g, p = s.game, s.game.player
+    if Effects.step == s.effectsWrapper then Effects.step = s.effectsStep end
     g.step, g.press, g.quickSaveAllowed = s.step, s.press, s.quickSaveAllowed
     p.hidden = s.hidden
     g.motion, g.pending, g.pendingTap = nil, nil, nil
@@ -104,6 +106,19 @@ return function(mod)
       home={map=p.map,x=p.x,y=p.y,dir=p.dir}, step=rawget(g,"step"),
       press=rawget(g,"press"), quickSaveAllowed=rawget(g,"quickSaveAllowed")}
     flight = s
+    -- The field renderer requests grass effects even for hidden players.
+    -- Suppress only the player effect while airborne; NPCs keep theirs.
+    s.effectsStep = Effects.step
+    s.effectsWrapper = function(state, field, player, key, ...)
+      if flight == s and field == g.field and key == "player" then return end
+      return s.effectsStep(state, field, player, key, ...)
+    end
+    Effects.step = s.effectsWrapper
+    local grass = field.scene and field.scene.grass
+    if grass and grass.active and grass.active.player then
+      grass.active.player.left = true
+      grass.active.player = nil
+    end
     p.hidden = true
     g.pending, g.pendingTap, g.blocked, g.turned, g.afterEvent = nil, nil, nil, nil, nil
     if field.clearAnimation then field:clearAnimation() end
