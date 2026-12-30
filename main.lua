@@ -1,4 +1,7 @@
 return function(mod)
+  if require("src.core.GameVersion").get() == "heartgold" then
+    return assert(load(assert(mod:read("heartgold.lua")), "@heartgold.lua"))()(mod)
+  end
   local Rules = assert(load(assert(mod:read("flight_rules.lua")), "@flight_rules.lua"))()
   local Version = require("src.core.GameVersion")
   local Native = require("src.mods.Runtime")

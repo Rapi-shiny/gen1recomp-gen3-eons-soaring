@@ -45,7 +45,7 @@ jobs:
 
           archive = f'{mod_id}-{version}.zip'
           with ZipFile(archive, 'w', compression=ZIP_DEFLATED) as package:
-              for name in ('manifest.json', 'main.lua', 'flight_rules.lua', 'latias.png', 'latios.png', 'README.md'):
+              for name in ('manifest.json', 'main.lua', 'heartgold.lua', 'flight_rules.lua', 'latias.png', 'latios.png', 'README.md'):
                   package.write(name, name)
 
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
@@ -61,6 +61,6 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$ARCHIVE" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Hoenn Eons Soaring $RELEASE_TAG" \
+            --title "Eons Soaring $RELEASE_TAG" \
             --notes "Import the attached ZIP for a manual install, or use the Gen1Recomp launcher's MODS panel to update an install that already supports GitHub updates." \
             --generate-notes

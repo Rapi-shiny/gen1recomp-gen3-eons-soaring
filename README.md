@@ -1,53 +1,48 @@
-# Gen3 Eons Soaring
+# Eons Soaring
 
-Fly over the outdoor maps of Pokémon Ruby, Sapphire, Emerald, FireRed and LeafGreen with Latios or Latias in Gen1Recomp.
-The mod adds a **SOAR** action to an eligible Pokémon's party menu.
+Fly with Latios or Latias over outdoor maps in Pokémon Ruby, Sapphire, Emerald,
+FireRed, LeafGreen and HeartGold in Gen1Recomp.
 
 ## Requirements
 
-- Gen1Recomp 0.4.20 or newer
-- Pokémon Ruby, Sapphire, Emerald, FireRed or LeafGreen
+- Gen1Recomp 0.4.25 or newer
 - A conscious Latios or Latias in your party
 
-No HM or badge is required. Flight uses animated Red Rescue Team sprites when the optional pack is installed through IMPORTERS → Pokémon Mystery Dungeon. Otherwise, it uses the included Latias and Latios animation sheets.
+No HM or badge is required. The mod uses its included flight sheets on HeartGold.
+Gen 3 can also use the optional Red Rescue Team sprite pack through
+IMPORTERS → Pokémon Mystery Dungeon.
 
 ## Installation
 
-Import `hoenn_eons_soaring-0.1.14.zip` through **MODS → Import mod .zip**, enable the mod
-for your game, and restart the game if prompted.
+Import `hoenn_eons_soaring-0.2.0.zip` through **MODS → Import mod .zip**, enable
+the mod for your game and restart if prompted. The internal ID is unchanged
+for existing installations.
 
 ## Controls
 
-1. Open the party menu outdoors, select Latios or Latias, then choose **SOAR**.
-2. Move with the directional controls. You can fly over water, obstacles and
-   ordinary terrain. Connected outdoor routes and towns can be crossed at their
-   map edges.
-3. Press **B** over a walkable, unoccupied ground tile to land. Doors, warps,
-   water and forced-movement tiles are excluded.
-4. Press **START** to return to the last safe landing tile before opening the
-   menu. Saving is disabled while airborne.
+1. Outdoors, open the party menu, select Latios or Latias and choose **SOAR**.
+2. Move with the directional controls. You can fly over water and obstacles.
+3. Press **B** on open, unoccupied ground to land.
+4. Press **START** to return to the takeoff tile.
 
 ## Scope and limitations
 
-This is a free-flight adaptation of the remakes' soaring mechanic. It uses
-the active game's existing maps and sprites. Disconnected maps and islands cannot be
-reached by crossing map edges, and the mod does not add a separate 3D world map,
-hidden islands or new encounters. The voxel presentation depends on the
-SuperVoxel69 generation 3 API when that mod is active.
+HeartGold uses its own field camera and map data. Flight can cross connected
+outdoor maps on the same matrix. Caves, interiors and disconnected regions are
+excluded. The flight sprite and shadow are drawn over the field. The mod does
+not add a separate world map or unlock inaccessible regions.
 
-In Papermon’s 3D, Original and HGSS views, the flying Pokémon is drawn
-over the scene at twice its previous display size. Its ground shadow retains
-its size. Papermon Off retains the classic display.
+The Gen 3 Papermon integration remains available. Its foreground sprite follows
+Papermon's outdoor time-of-day colours when a clock provider is available.
+Local lights and scene shadows are not sampled. Disable SuperVoxel69 when using
+Papermon, as required by Papermon.
 
-The flying sprite follows Papermon’s outdoor time-of-day colours when a clock
-provider is available. The foreground sprite uses a colour tint based on
-Papermon’s palette by Nexhas28. Local lights and scene shadows are not sampled.
-See [Papermon](https://github.com/Nexhas28/papermon) for its source and license.
-Disable SuperVoxel69 when using Papermon, as required by Papermon.
+The HeartGold adaptation has been checked against the Gen1Recomp 0.4.25 source.
+In-game visual behavior and map transitions still need testing.
 
-The mod was developed against the Gen1Recomp 0.4.20 source. Visual behavior and
-map transitions should also be checked in the game.
+In FireRed and LeafGreen, Latios and Latias must be obtained through a compatible
+trade or an existing save.
 
-In FireRed and LeafGreen, Latios and Latias must be obtained through a compatible trade or an existing save.
+## Credits
 
-The internal mod ID remains unchanged so existing installations and saves can receive updates.
+Papermon’s time-of-day palette is by [Nexhas28](https://github.com/Nexhas28/papermon).

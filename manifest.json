@@ -1,8 +1,8 @@
 {
   "id": "hoenn_eons_soaring",
-  "name": "Gen3 Eons Soaring",
-  "version": "0.1.14",
-  "api": 2,
+  "name": "Eons Soaring",
+  "version": "0.2.0",
+  "api": 3,
   "entry": "main.lua",
   "profile": "content",
   "category": "GAMEPLAY",
@@ -11,9 +11,10 @@
     "sapphire",
     "emerald",
     "firered",
-    "leafgreen"
+    "leafgreen",
+    "heartgold"
   ],
-  "game_version": ">=0.4.20",
+  "game_version": ">=0.4.25",
   "permissions": [
     "engine_internals"
   ],
@@ -25,5 +26,5 @@
       "version": ">=1.0.0"
     }
   ],
-  "description": "Soar over outdoor maps with Latios or Latias and land on open ground."
+  "description": "Soar over outdoor maps with Latios or Latias in Gen 3 and HeartGold."
 }
