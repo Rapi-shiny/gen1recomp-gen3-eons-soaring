@@ -13,6 +13,7 @@ return function(mod)
   -- while reserving enough clearance for the flying sprite.
   local cameraLift = 8
   local flightClearance = 32
+  local heightTransition = 0.3
 
   local function picture(s)
     if not love or not love.graphics then return end
@@ -119,8 +120,8 @@ return function(mod)
     local g, p = s.game, s.game.player
     s.time = s.time + dt
     g.time = g.time + dt
-    -- Advance horizontal motion first, then sample the actual surface below
-    -- the interpolated position. Height changes must never be smoothed.
+    -- Sample the surface under the interpolated horizontal position.
+    -- Ease the flight plane toward it, reaching 95% of a step in 0.3 s.
     if g.motion then
       g.motion.elapsed = math.min(g.motion.duration, g.motion.elapsed + dt)
       if g.motion.elapsed >= g.motion.duration then g.motion = nil end
@@ -129,7 +130,10 @@ return function(mod)
     local x = p.x + (g.motion and g.motion.x or 0)*t
     local y = p.y + (g.motion and g.motion.y or 0)*t
     local base = Forest.height(g.field,p,x,y,p.upper)
-    s.altitude = surface(g.field,p,x,y,base)
+    s.ground = surface(g.field,p,x,y,base)
+    local blend = 1 - math.exp(-3 * math.max(0,dt) / heightTransition)
+    s.altitude = s.altitude + (s.ground-s.altitude)*blend
+    if math.abs(s.ground-s.altitude)<0.05 then s.altitude=s.ground end
     s.shadowX,s.shadowY = x,y
     Input:step()
     if Input:wasPressed("b") then s.land = true end
@@ -169,6 +173,7 @@ return function(mod)
     flight = s
     s.altitude = Forest.height(field, p, p.x, p.y, p.upper)
     s.altitude = surface(field,p,p.x,p.y,s.altitude)
+    s.ground = s.altitude
     local cast=field.cast
     s.cast=rawget(field,"cast")
     s.castWrapper=function(f,player,time)
@@ -218,7 +223,7 @@ return function(mod)
       sh:send("fogRange",{0,0}); sh:send("lamp",0); sh:send("nearer",0)
       sh:send("turn",{1,0})
       sh:send("offset",{((s.shadowX or p.x)+0.5)*16-v.x,
-        s.altitude+1.5-v.y,((s.shadowY or p.y)+0.5)*16-v.z})
+        (s.ground or s.altitude)+1.5-v.y,((s.shadowY or p.y)+0.5)*16-v.z})
       lg.draw(s.shadowMesh); lg.pop()
     end
     scene.draw=s.drawWrapper
