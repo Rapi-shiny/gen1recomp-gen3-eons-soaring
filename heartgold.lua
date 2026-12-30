@@ -60,7 +60,7 @@ return function(mod)
     game.menu = nil
     if not game:roaming() then game.menu = menu; return end
     local s = {game=game, species=species, map=p.map, x=p.x, z=p.z, dir=p.dir,
-      homeMap=p.map, homeX=p.x, homeZ=p.z, time=0, methods={}}
+      homeMap=p.map, homeX=p.x, homeZ=p.z, altitude=p.y or 0, time=0, methods={}}
     local cast = game.cast
     for _, key in ipairs({"cast", "action", "roaming"}) do s.methods[key] = rawget(game, key) end
     flight = s
@@ -71,7 +71,10 @@ return function(mod)
       local hero = actors[1]
       if hero then
         hero.x, hero.z = s.fx or s.x, s.fz or s.z
-        hero.floor = self.world:height(s.map, hero.x, hero.z, p.y)
+        -- The field camera follows hero.y when supplied. Keep its flight
+        -- plane stable even over slopes or model boundaries. Ground height
+        -- is resolved again when landing.
+        hero.y, hero.floor = s.altitude, s.altitude
         hero.hidden = true
       end
       for i = #actors, 2, -1 do actors[i] = nil end

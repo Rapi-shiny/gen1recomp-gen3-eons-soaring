@@ -59,6 +59,10 @@ jobs:
           RELEASE_TAG: ${{ steps.package.outputs.tag }}
           ARCHIVE: ${{ steps.package.outputs.archive }}
         run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$ARCHIVE" --repo "$GITHUB_REPOSITORY" --clobber
+            exit 0
+          fi
           gh release create "$RELEASE_TAG" "$ARCHIVE" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Eons Soaring $RELEASE_TAG" \
